@@ -1,0 +1,70 @@
+name: pr issue
+
+# Runs with pull_request_target so it can comment on and close pull requests from forks.
+# It never checks out or runs code from the pull request.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  issue:
+    name: Accepted issue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+
+            if (['OWNER', 'MEMBER', 'COLLABORATOR'].includes(pr.author_association) || pr.user.type === 'Bot') {
+              core.info('Maintainer or bot pull request.');
+              return;
+            }
+            if (context.payload.action === 'reopened' && context.payload.sender.login !== pr.user.login) {
+              core.info('Reopened by a maintainer.');
+              return;
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: pr.number, per_page: 100,
+            });
+            const inLocales = (path) => !path || path.startsWith('locales/');
+            if (files.length > 0 && files.every((f) => inLocales(f.filename) && inLocales(f.previous_filename))) {
+              core.info('Translation-only pull request.');
+              return;
+            }
+
+            const keyword = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b/gi;
+            const numbers = new Set([...(pr.body ?? '').matchAll(keyword)].map((m) => Number(m[1])));
+            for (const number of numbers) {
+              try {
+                const { data: issue } = await github.rest.issues.get({ owner, repo, issue_number: number });
+                const accepted = issue.labels.some((l) => (typeof l === 'string' ? l : l.name) === 'accepted');
+                if (!issue.pull_request && issue.state === 'open' && accepted) {
+                  core.info(`Implements accepted issue #${number}.`);
+                  return;
+                }
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
+
+            const guide = `https://github.com/${owner}/${repo}/blob/main/CONTRIBUTING.md#before-you-start`;
+            await github.rest.issues.createComment({
+              owner, repo, issue_number: pr.number,
+              body: [
+                'Thanks for the pull request. Notchee only takes pull requests that implement an accepted issue, so this one was closed automatically.',
+                '',
+                'Open an issue for the change, or comment on an existing one. When a maintainer labels it `accepted`, open a new pull request with `Closes #<number>` in the description.',
+                '',
+                `See [Before you start](${guide}).`,
+              ].join('\n'),
+            });
+            await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });
