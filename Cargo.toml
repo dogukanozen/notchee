@@ -28,7 +28,7 @@ unic-langid = "0.9"
 windows = "0.62.2"
 windows-collections = "0.3.2"
 windows-core = "0.62.2"
-windows-numerics = "0.3"
+windows-numerics = "0.101"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
