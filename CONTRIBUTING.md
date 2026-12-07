@@ -6,11 +6,17 @@ and send a pull request. For how the code is organized and the rules it follows,
 
 ## Before you start
 
+**Every pull request implements an accepted issue.** Open an issue first, or comment on an existing one, and wait
+until a maintainer labels it `accepted`. Then open the pull request with `Closes #<number>` in its description. A
+pull request without a linked accepted issue is closed automatically. This keeps your time from going into a change
+that would not be merged.
+
 - **Bugs:** search the existing issues, then open one with the bug template. The Windows build, your displays
   (count and scaling) and the steps that trigger it matter most.
-- **Features:** open an issue before writing code. Notchee aims to stay small, local and idle when you are not
-  using it; check [Out of scope](ARCHITECTURE.md#out-of-scope) to save yourself a rejected pull request.
-- **Translations:** always welcome; see [Translations](#translations).
+- **Features:** describe the problem before the solution. Notchee aims to stay small, local and idle when you are
+  not using it; check [Out of scope](ARCHITECTURE.md#out-of-scope) first.
+- **Translations:** always welcome, and the only pull requests that need no issue, as long as they change nothing
+  outside `locales/`. See [Translations](#translations).
 - **Security issues:** do not open a public issue; follow [SECURITY.md](SECURITY.md).
 
 ## Use of AI
@@ -117,9 +123,13 @@ A missing translation falls back to English, so a partial translation is still u
 
 ## Pull requests
 
+- Link the accepted issue with `Closes #<number>` (see [Before you start](#before-you-start)).
 - Keep each pull request to one change. Refactors and behavior changes go in separate pull requests.
 - Title in the [Conventional Commits](https://www.conventionalcommits.org) style used in the history, in the
-  imperative: `feat: show a card when a Bluetooth device connects`, `fix: keep the timer after sleep`.
+  imperative: `feat: show a card when a Bluetooth device connects`, `fix: keep the timer after sleep`. A check
+  enforces it, because pull requests are squash-merged and the title becomes the commit message.
+- `main` only changes through reviewed pull requests: CI and the title check must pass, and the code owner must
+  approve.
 - Describe what changed and why, and how you tested it: the checks, plus what you did on the desktop (displays,
   scaling, theme, touchpad or mouse).
 - If the change is visible, attach a screenshot or a short recording.

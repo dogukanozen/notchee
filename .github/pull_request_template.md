@@ -1,6 +1,10 @@
+Closes #
+
+<!-- The number of the accepted issue this implements. Without it the pull request is closed automatically. -->
+
 ## Summary
 
-<!-- What does this change do, and why? Link the issue it closes, e.g. "Closes #12". -->
+<!-- What does this change do, and why? -->
 
 ## How I tested it
 
