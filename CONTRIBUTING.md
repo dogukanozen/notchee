@@ -6,10 +6,11 @@ and send a pull request. For how the code is organized and the rules it follows,
 
 ## Before you start
 
-**Every pull request implements an accepted issue.** Open an issue first, or comment on an existing one, and wait
-until a maintainer labels it `accepted`. Then open the pull request with `Closes #<number>` in its description. A
-pull request without a linked accepted issue is closed automatically. This keeps your time from going into a change
-that would not be merged.
+**Open an issue before a pull request.** Every pull request links the issue it addresses with `Closes #<number>`
+in its description; without one, a check fails and the pull request cannot be merged. For a bug, the report itself
+is enough. For a feature or a larger change, wait until a maintainer agrees on the issue (it gets the `accepted`
+label) before writing code: a pull request for a change nobody agreed on will likely be closed, and that is wasted
+work for you.
 
 - **Bugs:** search the existing issues, then open one with the bug template. The Windows build, your displays
   (count and scaling) and the steps that trigger it matter most.
@@ -123,13 +124,13 @@ A missing translation falls back to English, so a partial translation is still u
 
 ## Pull requests
 
-- Link the accepted issue with `Closes #<number>` (see [Before you start](#before-you-start)).
+- Link the issue with `Closes #<number>` (see [Before you start](#before-you-start)).
 - Keep each pull request to one change. Refactors and behavior changes go in separate pull requests.
 - Title in the [Conventional Commits](https://www.conventionalcommits.org) style used in the history, in the
   imperative: `feat: show a card when a Bluetooth device connects`, `fix: keep the timer after sleep`. A check
   enforces it, because pull requests are squash-merged and the title becomes the commit message.
-- `main` only changes through reviewed pull requests: CI and the title check must pass, and the code owner must
-  approve.
+- `main` only changes through reviewed pull requests: CI, the title check and the linked issue check must pass,
+  and the code owner must approve.
 - Describe what changed and why, and how you tested it: the checks, plus what you did on the desktop (displays,
   scaling, theme, touchpad or mouse).
 - If the change is visible, attach a screenshot or a short recording.
