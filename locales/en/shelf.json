@@ -1,0 +1,10 @@
+{
+  "shelf.empty": "Drag a file or folder onto the island.",
+  "shelf.not_found": "Not found",
+  "shelf.path_copied": "Path copied",
+  "shelf.capacity": {
+    "one": "Up to {count} item · This session",
+    "other": "Up to {count} items · This session"
+  },
+  "shelf.footer": "{count} / {max} · Clear"
+}

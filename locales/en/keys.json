@@ -1,0 +1,20 @@
+{
+  "keys": "Shortcuts",
+  "keys.about": "Control the island from the keyboard and mouse.",
+  "keys.visibility": "Hide / show",
+  "keys.visibility.detail": "Click to change, then press the keys.",
+  "keys.visibility.label": "Record the hide and show shortcut",
+  "keys.lock": "Lock",
+  "keys.lock.detail": "Locks the open island; unlocks it when locked.",
+  "keys.lock.label": "Record the lock mouse button",
+  "keys.lock_keyboard": "Lock (keyboard)",
+  "keys.lock_keyboard.detail": "Locks or unlocks the island at any time.",
+  "keys.lock_keyboard.label": "Record the lock shortcut",
+  "keys.locked": "While locked the island is a short line and doesn't open under the mouse.",
+  "keys.press_keys": "Press keys…",
+  "keys.press_mouse": "Press a mouse button…",
+  "keys.recording": "Esc cancel · Backspace off",
+  "keys.conflict_island": "{hotkey} is the island's other shortcut; try another combination.",
+  "keys.conflict_app": "{hotkey} is used by another app; try another combination.",
+  "keys.record_failed": "Recording failed: {error}"
+}

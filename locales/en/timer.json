@@ -1,0 +1,6 @@
+{
+  "timer.done": "Time's up",
+  "timer.minutes": "{count} min",
+  "timer.entry_hint": "Enter set · Esc cancel",
+  "timer.hint": "Click the clock or turn the wheel"
+}

@@ -1,0 +1,10 @@
+{
+  "clipboard.busy": "Clipboard busy, try again",
+  "clipboard.empty": "Text and images you copy show up here.",
+  "clipboard.image": "Image · {width} × {height}",
+  "clipboard.capacity": {
+    "one": "Last {count} item · This session",
+    "other": "Last {count} items · This session"
+  },
+  "clipboard.footer": "{from}–{to} / {count} · Clear history"
+}

@@ -1,0 +1,17 @@
+{
+  "language.name": "English",
+  "number.decimal": ".",
+  "unit.percent": "{value}%",
+  "state.on": "On",
+  "state.off": "Off",
+  "common.copy": "Copy",
+  "common.copied": "Copied",
+  "common.open": "Open",
+  "common.show": "Show",
+  "mouse.middle": "Middle button",
+  "mouse.right": "Right button",
+  "mouse.back": "Back button",
+  "mouse.forward": "Forward button",
+  "key.caps_lock": "Caps Lock",
+  "key.num_lock": "Num Lock"
+}

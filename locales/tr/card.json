@@ -1,0 +1,12 @@
+{
+  "card.charging": "Şarj oluyor",
+  "card.low_battery": "Pil zayıf",
+  "card.connected": "Bağlandı",
+  "card.disconnected": "Ayrıldı",
+  "card.microphone": "Mikrofon",
+  "card.camera": "Kamera",
+  "card.five_hour": "5 saatlik",
+  "card.weekly": "haftalık",
+  "card.other_models": "diğer modeller",
+  "card.renewed": "Yenilendi"
+}

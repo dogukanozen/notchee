@@ -1,0 +1,18 @@
+{
+  "apps": "Apps",
+  "apps.about": "Up to three apps on the island's bottom row.",
+  "apps.selected": "Selected · drag to reorder",
+  "apps.empty": "No shortcuts yet; add some below.",
+  "apps.remove": "Remove {name}",
+  "apps.search": "Search apps",
+  "apps.loading": "Reading apps…",
+  "apps.count": {
+    "one": "{count} app",
+    "other": "{count} apps"
+  },
+  "apps.full": "Up to three shortcuts",
+  "apps.add": "Add",
+  "apps.added": "Added",
+  "apps.no_room": "No room",
+  "apps.no_match": "No matching apps."
+}

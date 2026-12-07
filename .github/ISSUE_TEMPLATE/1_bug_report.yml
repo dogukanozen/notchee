@@ -1,0 +1,65 @@
+name: Bug report
+description: Something doesn't work or looks wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please search existing issues first, and write in your own words.
+        Security problems go to the Security tab instead (see SECURITY.md).
+
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. A screenshot or a short recording helps a lot.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Play a video in the browser
+        2. Lock the screen and unlock it
+        3. Open the island
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Windows version
+      description: Run `winver` and copy the version and OS build.
+      placeholder: e.g. Windows 11 24H2 (OS Build 26100.4061)
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Notchee version
+      description: Settings app → About, or the commit you built from.
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Displays
+      description: Number of screens, their resolution and scaling, and which one the island is on.
+      placeholder: e.g. laptop 2560x1600 at 150% (island) + external 1920x1080 at 100%
+    validations:
+      required: true
+
+  - type: dropdown
+    attributes:
+      label: Input
+      multiple: true
+      options:
+        - Mouse
+        - Touchpad
+        - Touch screen
+        - Pen
+
+  - type: textarea
+    attributes:
+      label: Settings
+      description: Optional. The relevant part of `%APPDATA%\Notchee\settings.toml`.
+      render: toml

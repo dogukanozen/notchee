@@ -1,0 +1,219 @@
+#![windows_subsystem = "windows"]
+
+mod apps;
+mod hotkey;
+mod store;
+
+use notchee_core::content::{Part, PillPlan};
+use notchee_core::i18n;
+use notchee_core::island::Metrics;
+use notchee_core::settings::{PillSettings, Settings, TOUR_ARG, default_file};
+use notchee_win::{display, startup};
+use serde::Serialize;
+use tauri::{Emitter, Manager};
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    tauri::async_runtime::spawn_blocking(f).await.expect("background task panicked")
+}
+
+#[tauri::command]
+async fn load() -> Settings {
+    blocking(store::load).await
+}
+
+#[tauri::command]
+async fn save(settings: Settings) -> Result<(), String> {
+    blocking(move || store::save(settings)).await
+}
+
+#[tauri::command]
+async fn apps() -> Vec<apps::App> {
+    blocking(apps::list).await
+}
+
+#[tauri::command]
+async fn icons(ids: Vec<String>, px: i32) -> Vec<apps::Icon> {
+    blocking(move || apps::icons(ids, px)).await
+}
+
+#[tauri::command]
+async fn record_hotkey() -> Result<Option<String>, String> {
+    blocking(hotkey::record).await
+}
+
+#[tauri::command]
+fn hotkey_taken(hotkey: String) -> bool {
+    hotkey.parse().is_ok_and(notchee_win::hotkey::taken)
+}
+
+#[tauri::command]
+fn cancel_hotkey() {
+    hotkey::cancel();
+}
+
+#[tauri::command]
+fn startup_enabled() -> bool {
+    startup::enabled()
+}
+
+#[tauri::command]
+fn set_startup(on: bool) -> bool {
+    startup::set(on);
+    startup::enabled()
+}
+
+#[derive(Serialize)]
+struct Locale {
+    tag: &'static str,
+    messages: i18n::Messages,
+    /// every catalog with its own name; the page sorts them for the reader.
+    languages: Vec<(&'static str, String)>,
+}
+
+/// the catalog for `[appearance] language`, merged over English so the page needs no fallback.
+#[tauri::command]
+fn locale(language: String) -> Locale {
+    let tag = notchee_win::locale::resolve(&language);
+    Locale {
+        tag,
+        messages: i18n::Catalog::new(tag).messages().clone(),
+        languages: i18n::tags().map(|t| (t, i18n::name(t))).collect(),
+    }
+}
+
+#[derive(Serialize)]
+struct Display {
+    number: u32,
+    primary: bool,
+    width: i32,
+    height: i32,
+}
+
+#[tauri::command]
+fn displays() -> Vec<Display> {
+    display::list()
+        .into_iter()
+        .map(|d| Display { number: d.number, primary: d.primary, width: d.size.0, height: d.size.1 })
+        .collect()
+}
+
+#[derive(Serialize)]
+struct PillPart {
+    id: &'static str,
+    /// from the pill's left edge.
+    left: f32,
+    width: f32,
+}
+
+/// the closed pill with every part the settings place in it on show; `parts` is `None` for the line.
+#[derive(Serialize)]
+struct PillPreview {
+    width: f32,
+    content: f32,
+    cap: f32,
+    fits: bool,
+    parts: Option<Vec<PillPart>>,
+}
+
+/// laid out by the core, so the page draws the island's own geometry instead of a copy of it.
+#[tauri::command]
+fn pill_plan(pill: PillSettings) -> PillPreview {
+    let m = Metrics::default();
+    let plan = PillPlan::new(&m, &pill, &Part::ALL);
+    PillPreview {
+        width: plan.as_ref().map_or(m.collapsed.0, |p| p.width),
+        content: plan.as_ref().map_or(0.0, |p| p.content),
+        cap: m.banner.0,
+        fits: PillPlan::fits(&m, &pill),
+        parts: plan.map(|p| {
+            let part = |s: &notchee_core::content::Slot| PillPart {
+                id: s.part.id(),
+                left: s.anchor.edge(p.width) + s.offset,
+                width: s.width,
+            };
+            p.slots.iter().map(part).collect()
+        }),
+    }
+}
+
+#[tauri::command]
+fn edit_file() -> Result<(), String> {
+    let file = notchee_win::store::path().ok_or("APPDATA is not set")?;
+    if !file.exists() {
+        notchee_win::store::save(&default_file()).map_err(|e| e.to_string())?;
+    }
+    notchee_win::store::edit();
+    Ok(())
+}
+
+#[tauri::command]
+fn show_file() -> Result<(), String> {
+    let file = notchee_win::store::path().ok_or("APPDATA is not set")?;
+    let arg = if file.exists() {
+        format!("/select,{}", file.display())
+    } else {
+        file.parent().unwrap().display().to_string()
+    };
+    std::process::Command::new("explorer.exe").arg(arg).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn tour_requested() -> bool {
+    std::env::args().any(|a| a == TOUR_ARG)
+}
+
+/// `NOTCHEE_MARKS`: appends startup stage timings to that file.
+#[tauri::command]
+fn mark(label: String, t: f64) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("NOTCHEE_MARKS") else {
+        return;
+    };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{label} {t:.0}");
+    }
+}
+
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some(hotkey::CHILD_ARG) {
+        hotkey::run_child();
+        return;
+    }
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let handle = app.handle().clone();
+            notchee_win::store::watch(move || {
+                if let Some(s) = store::changed() {
+                    let _ = handle.emit("settings-changed", s);
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            load,
+            save,
+            locale,
+            apps,
+            icons,
+            record_hotkey,
+            cancel_hotkey,
+            hotkey_taken,
+            startup_enabled,
+            set_startup,
+            displays,
+            pill_plan,
+            edit_file,
+            show_file,
+            tour_requested,
+            mark
+        ])
+        .run(tauri::generate_context!())
+        .expect("settings window failed to open");
+}

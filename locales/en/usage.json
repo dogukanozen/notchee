@@ -1,0 +1,15 @@
+{
+  "usage.empty": "Nothing read yet",
+  "usage.five_hour": "5 hours",
+  "usage.weekly": "Week",
+  "usage.gemini": "Gemini",
+  "usage.other_models": "Other models",
+  "usage.idle": "Idle",
+  "usage.sunday": "Sun",
+  "usage.monday": "Mon",
+  "usage.tuesday": "Tue",
+  "usage.wednesday": "Wed",
+  "usage.thursday": "Thu",
+  "usage.friday": "Fri",
+  "usage.saturday": "Sat"
+}

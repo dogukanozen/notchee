@@ -1,0 +1,17 @@
+{
+  "language.name": "Türkçe",
+  "number.decimal": ",",
+  "unit.percent": "%{value}",
+  "state.on": "Açık",
+  "state.off": "Kapalı",
+  "common.copy": "Kopyala",
+  "common.copied": "Kopyalandı",
+  "common.open": "Aç",
+  "common.show": "Göster",
+  "mouse.middle": "Orta tuş",
+  "mouse.right": "Sağ tuş",
+  "mouse.back": "Geri tuşu",
+  "mouse.forward": "İleri tuşu",
+  "key.caps_lock": "Caps Lock",
+  "key.num_lock": "Num Lock"
+}

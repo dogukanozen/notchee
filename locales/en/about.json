@@ -1,0 +1,9 @@
+{
+  "about": "About",
+  "about.version": "Version {version}",
+  "about.tour": "Tour",
+  "about.tour.show": "Show",
+  "about.file": "Settings file",
+  "about.folder": "Settings folder",
+  "about.folder.detail": "Your own edits and comments in the file are kept."
+}

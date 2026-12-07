@@ -1,0 +1,14 @@
+{
+  "page.shelf": "Shelf",
+  "page.shelf.detail": "Files you drag and drop.",
+  "page.clipboard": "Clipboard",
+  "page.clipboard.detail": "Text and images you copied recently.",
+  "page.media": "Media",
+  "page.media.detail": "Playing music, volume and apps. Can't be hidden.",
+  "page.timer": "Timer",
+  "page.timer.detail": "Countdown.",
+  "page.system": "System",
+  "page.system.detail": "CPU and RAM over the last 60 seconds. Measures once a second while on screen.",
+  "page.usage": "Usage",
+  "page.usage.detail": "What's left of Claude, Codex and Antigravity. Reads their sign-ins; Antigravity only while it's open."
+}

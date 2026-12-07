@@ -1,0 +1,12 @@
+{
+  "card.charging": "Charging",
+  "card.low_battery": "Low battery",
+  "card.connected": "Connected",
+  "card.disconnected": "Disconnected",
+  "card.microphone": "Microphone",
+  "card.camera": "Camera",
+  "card.five_hour": "5-hour",
+  "card.weekly": "weekly",
+  "card.other_models": "other models",
+  "card.renewed": "Renewed"
+}

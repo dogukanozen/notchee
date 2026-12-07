@@ -1,0 +1,9 @@
+{
+  "clipboard.busy": "Pano meşgul, yeniden dene",
+  "clipboard.empty": "Kopyaladığın metin ve görseller burada görünür.",
+  "clipboard.image": "Görsel · {width} × {height}",
+  "clipboard.capacity": {
+    "other": "Son {count} öğe · Bu oturumda"
+  },
+  "clipboard.footer": "{from}–{to} / {count} · Geçmişi temizle"
+}

@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest an idea or an improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Notchee aims to stay small, local and idle when you are not using it.
+        Please check "Out of scope" in ARCHITECTURE.md before suggesting a feature.
+
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Proposal
+      description: How would it work from your side? Where on the island would it appear, and how would you use it?
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Alternatives
+      description: Other ways you considered, or how other apps solve it.

@@ -1,0 +1,10 @@
+{
+  "settings.title": "Notchee Ayarları",
+  "settings.pages": "Ayar sayfaları",
+  "settings.minimize": "Küçült",
+  "settings.close": "Kapat",
+  "settings.applied": "Değişiklikler hemen uygulanır",
+  "settings.saved": "Kaydedildi",
+  "settings.save_failed": "Kaydedilemedi: {error}",
+  "settings.start_failed": "Açılış hatası: {error}"
+}

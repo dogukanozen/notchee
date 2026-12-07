@@ -1,0 +1,9 @@
+{
+  "shelf.empty": "Dosya ya da klasörü adaya sürükle.",
+  "shelf.not_found": "Bulunamadı",
+  "shelf.path_copied": "Yol kopyalandı",
+  "shelf.capacity": {
+    "other": "En çok {count} öğe · Bu oturumda"
+  },
+  "shelf.footer": "{count} / {max} · Temizle"
+}

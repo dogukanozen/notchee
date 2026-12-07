@@ -1,0 +1,10 @@
+{
+  "indicators": "Göstergeler",
+  "indicators.about": "Sistem sesi ve dizüstü ekranının parlaklığı adadaki sürgülerle ayarlanır.",
+  "indicators.volume": "Ses göstergesi",
+  "indicators.volume.detail": "Sistem sesi değişince kısa gösterge açılır.",
+  "indicators.brightness": "Parlaklık göstergesi",
+  "indicators.brightness.detail": "Dizüstü ekranının parlaklığı değişince kısa gösterge açılır.",
+  "indicators.hide_windows": "Windows'un göstergesini gizle",
+  "indicators.hide_windows.detail": "Windows'un kendi ses ve parlaklık göstergesi çıkmaz; ikisi birlikte gizlenir. Ada kapanınca geri gelir."
+}

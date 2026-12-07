@@ -1,0 +1,17 @@
+{
+  "apps": "Uygulamalar",
+  "apps.about": "Adanın alt satırında durur, en çok üç uygulama.",
+  "apps.selected": "Seçili · sürükleyerek sırala",
+  "apps.empty": "Henüz kısayol yok, aşağıdan ekle.",
+  "apps.remove": "{name} kaldır",
+  "apps.search": "Uygulama ara",
+  "apps.loading": "Uygulamalar okunuyor…",
+  "apps.count": {
+    "other": "{count} uygulama"
+  },
+  "apps.full": "En çok üç kısayol",
+  "apps.add": "Ekle",
+  "apps.added": "Eklendi",
+  "apps.no_room": "Yer yok",
+  "apps.no_match": "Eşleşen uygulama yok."
+}

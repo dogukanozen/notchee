@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/win", "crates/island", "crates/settings"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/dogukanozen/notchee"
+publish = false
+
+[workspace.dependencies]
+notchee-core = { path = "crates/core" }
+notchee-win = { path = "crates/win" }
+base64 = "0.23"
+embed-resource = "3.0.11"
+intl_pluralrules = "7.0.2"
+png = "0.18"
+serde = { version = "1.0.229", features = ["derive"] }
+# keeps the key order of the files it rewrites, such as Claude Code's settings.
+serde_json = { version = "1", features = ["preserve_order"] }
+tauri = "2"
+tauri-build = "2"
+tauri-plugin-single-instance = "2"
+toml = "1.1.6"
+toml_edit = "0.25"
+unic-langid = "0.9"
+windows = "0.62.2"
+windows-collections = "0.3.2"
+windows-core = "0.62.2"
+windows-numerics = "0.3"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

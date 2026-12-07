@@ -1,0 +1,10 @@
+{
+  "indicators": "Indicators",
+  "indicators.about": "System volume and the laptop screen's brightness are set with the island's sliders.",
+  "indicators.volume": "Volume indicator",
+  "indicators.volume.detail": "A short indicator opens when the system volume changes.",
+  "indicators.brightness": "Brightness indicator",
+  "indicators.brightness.detail": "A short indicator opens when the laptop screen's brightness changes.",
+  "indicators.hide_windows": "Hide the Windows indicator",
+  "indicators.hide_windows.detail": "The Windows volume and brightness indicator doesn't appear; both hide together. It comes back when the island exits."
+}

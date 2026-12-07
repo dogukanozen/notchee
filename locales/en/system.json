@@ -1,0 +1,6 @@
+{
+  "system.cpu": "CPU",
+  "system.ram": "RAM",
+  "system.ram_total": " / {total} GB",
+  "system.average": "Avg {value}"
+}

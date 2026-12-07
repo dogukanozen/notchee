@@ -1,0 +1,9 @@
+{
+  "about": "Hakkında",
+  "about.version": "Sürüm {version}",
+  "about.tour": "Tanıtım",
+  "about.tour.show": "Göster",
+  "about.file": "Ayar dosyası",
+  "about.folder": "Ayar klasörü",
+  "about.folder.detail": "Dosyaya elle yaptığın düzenlemeler ve yorumlar korunur."
+}

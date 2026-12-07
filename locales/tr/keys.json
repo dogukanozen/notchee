@@ -1,0 +1,20 @@
+{
+  "keys": "Kısayollar",
+  "keys.about": "Adayı klavyeden ve fareden yönet.",
+  "keys.visibility": "Gizle / göster",
+  "keys.visibility.detail": "Değiştirmek için tıkla, tuşlara bas.",
+  "keys.visibility.label": "Gizle göster kısayolunu kaydet",
+  "keys.lock": "Kilitle",
+  "keys.lock.detail": "Açık adada basınca kilitler, kilitliyken açar.",
+  "keys.lock.label": "Kilit fare tuşunu kaydet",
+  "keys.lock_keyboard": "Kilitle (klavye)",
+  "keys.lock_keyboard.detail": "Adayı her an kilitler ya da açar.",
+  "keys.lock_keyboard.label": "Kilit kısayolunu kaydet",
+  "keys.locked": "Kilitliyken ada kısa çizgi olur, fare üstüne gelince açılmaz.",
+  "keys.press_keys": "Tuşlara bas…",
+  "keys.press_mouse": "Fare tuşuna bas…",
+  "keys.recording": "Esc vazgeç · Backspace kapat",
+  "keys.conflict_island": "{hotkey} adanın öbür kısayolu, başka birleşim dene.",
+  "keys.conflict_app": "{hotkey} başka bir uygulamada, başka birleşim dene.",
+  "keys.record_failed": "Kayıt başarısız: {error}"
+}

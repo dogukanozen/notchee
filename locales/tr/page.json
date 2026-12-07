@@ -1,0 +1,14 @@
+{
+  "page.shelf": "Raf",
+  "page.shelf.detail": "Sürükleyip bıraktığın dosyalar.",
+  "page.clipboard": "Pano",
+  "page.clipboard.detail": "Son kopyaladığın metin ve görseller.",
+  "page.media": "Medya",
+  "page.media.detail": "Çalan müzik, ses ve uygulamalar. Gizlenemez.",
+  "page.timer": "Zamanlayıcı",
+  "page.timer.detail": "Geri sayım.",
+  "page.system": "Sistem",
+  "page.system.detail": "CPU ve RAM, son 60 saniye. Ekrandayken saniyede bir ölçer.",
+  "page.usage": "Kullanım",
+  "page.usage.detail": "Claude, Codex ve Antigravity'de kalan hak. Oturumlarını okur; Antigravity'yi yalnız açıkken."
+}

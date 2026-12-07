@@ -1,0 +1,10 @@
+{
+  "settings.title": "Notchee Settings",
+  "settings.pages": "Settings pages",
+  "settings.minimize": "Minimize",
+  "settings.close": "Close",
+  "settings.applied": "Changes apply right away",
+  "settings.saved": "Saved",
+  "settings.save_failed": "Couldn't save: {error}",
+  "settings.start_failed": "Couldn't open: {error}"
+}

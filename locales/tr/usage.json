@@ -1,0 +1,15 @@
+{
+  "usage.empty": "Henüz okunmadı",
+  "usage.five_hour": "5 saat",
+  "usage.weekly": "Hafta",
+  "usage.gemini": "Gemini",
+  "usage.other_models": "Diğer modeller",
+  "usage.idle": "Boşta",
+  "usage.sunday": "Paz",
+  "usage.monday": "Pzt",
+  "usage.tuesday": "Sal",
+  "usage.wednesday": "Çar",
+  "usage.thursday": "Per",
+  "usage.friday": "Cum",
+  "usage.saturday": "Cmt"
+}

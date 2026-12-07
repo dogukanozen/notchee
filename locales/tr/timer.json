@@ -1,0 +1,6 @@
+{
+  "timer.done": "Süre doldu",
+  "timer.minutes": "{count} dk",
+  "timer.entry_hint": "Enter kur · Esc vazgeç",
+  "timer.hint": "Saate bas ya da tekerleği çevir"
+}

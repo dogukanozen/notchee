@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Notchee</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="icon-defs" aria-hidden="true"><defs><linearGradient id="icon-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a30"/><stop offset="1" stop-color="#0a0a0c"/></linearGradient><path id="icon-plate" d="M236.0 128.0L235.9 164.3L235.6 175.8L235.2 184.2L234.5 190.9L233.7 196.6L232.6 201.5L231.4 205.9L230.0 209.8L228.3 213.4L226.4 216.6L224.4 219.4L222.0 222.0L219.4 224.4L216.6 226.4L213.4 228.3L209.8 230.0L205.9 231.4L201.5 232.6L196.6 233.7L190.9 234.5L184.2 235.2L175.8 235.6L164.3 235.9L128.0 236.0L91.7 235.9L80.2 235.6L71.8 235.2L65.1 234.5L59.4 233.7L54.5 232.6L50.1 231.4L46.2 230.0L42.6 228.3L39.4 226.4L36.6 224.4L34.0 222.0L31.6 219.4L29.6 216.6L27.7 213.4L26.0 209.8L24.6 205.9L23.4 201.5L22.3 196.6L21.5 190.9L20.8 184.2L20.4 175.8L20.1 164.3L20.0 128.0L20.1 91.7L20.4 80.2L20.8 71.8L21.5 65.1L22.3 59.4L23.4 54.5L24.6 50.1L26.0 46.2L27.7 42.6L29.6 39.4L31.6 36.6L34.0 34.0L36.6 31.6L39.4 29.6L42.6 27.7L46.2 26.0L50.1 24.6L54.5 23.4L59.4 22.3L65.1 21.5L71.8 20.8L80.2 20.4L91.7 20.1L128.0 20.0L164.3 20.1L175.8 20.4L184.2 20.8L190.9 21.5L196.6 22.3L201.5 23.4L205.9 24.6L209.8 26.0L213.4 27.7L216.6 29.6L219.4 31.6L222.0 34.0L224.4 36.6L226.4 39.4L228.3 42.6L230.0 46.2L231.4 50.1L232.6 54.5L233.7 59.4L234.5 65.1L235.2 71.8L235.6 80.2L235.9 91.7Z"/></defs></svg>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><svg class="brand-icon" viewBox="0 0 256 256" aria-hidden="true"><use href="#icon-plate" class="icon-plate"/><path class="icon-line" d="M40 84H82Q88 84 88 90V112A16 16 0 0 0 104 128H152A16 16 0 0 0 168 112V90Q168 84 174 84H216" stroke-width="20"/></svg><span>Notchee</span></div>
+    <nav class="nav" id="nav" data-i18n-label="settings.pages">
+      <span class="ind" id="ind" aria-hidden="true"></span>
+      <button class="nav-item active" data-page="general">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span data-i18n="general"></span></button>
+      <button class="nav-item" data-page="personalize">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="7" width="5" height="10" rx="1.5"/><rect x="9.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="16.5" y="7" width="5" height="10" rx="1.5"/></svg><span data-i18n="personalize"></span></button>
+      <button class="nav-item" data-page="theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span data-i18n="theme"></span></button>
+      <button class="nav-item" data-page="keys">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="6.5" width="18" height="11" rx="2.5"/><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17.5 10.5h.01M8.5 14h7"/></svg><span data-i18n="keys"></span></button>
+      <button class="nav-item" data-page="shortcuts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg><span data-i18n="apps"></span></button>
+      <button class="nav-item" data-page="volume">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5h3l4-3.5v12l-4-3.5H5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span data-i18n="indicators"></span></button>
+      <button class="nav-item" data-page="notices">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span data-i18n="notices"></span></button>
+      <button class="nav-item" data-page="about">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg><span data-i18n="about"></span></button>
+    </nav>
+    <div class="side-foot" id="foot"></div>
+    <div class="tour-card" id="tour-card" hidden>
+      <div class="tour-copy"><h2></h2><p></p></div>
+      <div class="tour-foot"><span class="tour-bar"><i></i></span><span class="tour-acts"><button class="tour-skip" data-i18n="tour.skip"></button><button class="tour-next"></button></span></div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="tour-veil" id="tour-veil" hidden><div class="tour-ring" id="tour-ring"></div></div>
+    <div class="titlebar">
+      <button class="wc" id="min" data-i18n-label="settings.minimize"><svg viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.2"><path d="M2.5 7h9"/></svg></button>
+      <button class="wc close" id="close" data-i18n-label="settings.close"><svg viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.2"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>
+    </div>
+
+    <div class="pages">
+      <section class="page active" data-page="general">
+        <header class="page-head"><h1 data-i18n="general"></h1><p data-i18n="general.about"></p></header>
+        <div class="group">
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="general.startup"></div><div class="row-sub" data-i18n="general.startup.detail"></div></div>
+            <button class="switch" id="startup-switch" role="switch" aria-checked="false" data-i18n-label="general.startup"></button>
+          </div>
+        </div>
+        <div class="group">
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="general.language"></div><div class="row-sub" data-i18n="general.language.detail"></div></div>
+            <select class="select" id="language" data-i18n-label="general.language"></select>
+          </div>
+        </div>
+        <div class="group-label" data-i18n="general.screen"></div>
+        <div class="group">
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="general.follow"></div><div class="row-sub" data-i18n="general.follow.detail"></div></div>
+            <button class="switch" id="follow-switch" role="switch" aria-checked="false" data-i18n-label="general.follow"></button>
+          </div>
+          <div class="monitors" id="monitors"></div>
+        </div>
+        <div class="group-label" data-i18n="general.visibility"></div>
+        <div class="group choice">
+          <div class="row-title" data-i18n="general.fullscreen"></div><div class="row-sub" data-i18n="general.fullscreen.detail"></div>
+          <div class="cards" id="fullscreen-seg">
+            <button data-v="hide"><span class="pic" data-pic="full-hide"></span><span data-i18n="general.fullscreen.hide"></span></button>
+            <button data-v="alerts"><span class="pic" data-pic="full-alerts"></span><span data-i18n="general.fullscreen.alerts"></span></button>
+            <button data-v="show"><span class="pic" data-pic="full-show"></span><span data-i18n="general.fullscreen.show"></span></button>
+          </div>
+        </div>
+        <div class="group choice">
+          <div class="row-title" data-i18n="general.autohide"></div><div class="row-sub" data-i18n="general.autohide.detail"></div>
+          <div class="cards" id="autohide-seg">
+            <button data-v="off"><span class="pic" data-pic="autohide-off"></span><span data-i18n="general.autohide.off"></span></button>
+            <button data-v="maximized"><span class="pic" data-pic="autohide-maximized"></span><span data-i18n="general.autohide.maximized"></span></button>
+            <button data-v="always"><span class="pic" data-pic="autohide-always"></span><span data-i18n="general.autohide.always"></span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="personalize">
+        <header class="page-head"><h1 data-i18n="personalize"></h1><p data-i18n="personalize.about"></p></header>
+        <div class="group-label" data-i18n="personalize.island"></div>
+        <div class="group choice">
+          <div class="row-title" data-i18n="personalize.shape"></div><div class="row-sub" data-i18n="personalize.shape.detail"></div>
+          <div class="cards two" id="shape-seg">
+            <button data-v="notch"><span class="pic" data-pic="shape-notch"></span><span data-i18n="personalize.shape.notch"></span></button>
+            <button data-v="island"><span class="pic" data-pic="shape-island"></span><span data-i18n="personalize.shape.island"></span></button>
+          </div>
+        </div>
+        <div class="group choice">
+          <div class="row-title" data-i18n="personalize.size"></div><div class="row-sub" data-i18n="personalize.size.detail"></div>
+          <div class="cards" id="size-seg">
+            <button data-v="small"><span class="pic" data-pic="size-small"></span><span data-i18n="personalize.size.small"></span></button>
+            <button data-v="normal"><span class="pic" data-pic="size-normal"></span><span data-i18n="personalize.size.normal"></span></button>
+            <button data-v="large"><span class="pic" data-pic="size-large"></span><span data-i18n="personalize.size.large"></span></button>
+          </div>
+        </div>
+        <div class="group-label" data-i18n="personalize.pages"></div>
+        <div class="group" id="page-list"></div>
+        <p class="caption" data-i18n="personalize.pages.hidden"></p>
+        <div class="group-label" data-i18n="personalize.closed"></div>
+        <div class="group pill-editor" id="pill-editor">
+          <div class="pill-stage" id="pill-stage" tabindex="0" role="slider" data-i18n-label="personalize.pill.size"><div class="pp" id="pill-preview"></div><span class="pp-tip" id="pill-tip"></span></div>
+          <p class="caption" data-i18n="personalize.pill.resize"></p>
+          <div class="pill-zones">
+            <div class="pill-zone" data-zone="left"><div class="zone-name" data-i18n="personalize.pill.left"></div><div class="chips" id="pill-left"></div></div>
+            <div class="pill-zone" data-zone="center"><div class="zone-name" data-i18n="personalize.pill.center"></div><div class="chips" id="pill-center"></div></div>
+            <div class="pill-zone" data-zone="right"><div class="zone-name" data-i18n="personalize.pill.right"></div><div class="chips" id="pill-right"></div></div>
+          </div>
+          <div class="pill-zone pool" data-zone="pool"><div class="zone-name" data-i18n="personalize.pill.pool"></div><div class="chips" id="pill-pool"></div></div>
+          <div class="pill-error" id="pill-error" role="status"></div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="personalize.pill.percent"></div><div class="row-sub" data-i18n="personalize.pill.percent.detail"></div></div>
+            <button class="switch" id="percent-switch" role="switch" aria-checked="false" data-i18n-label="personalize.pill.percent"></button>
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="personalize.pill.weekly"></div><div class="row-sub" data-i18n="personalize.pill.weekly.detail"></div></div>
+            <button class="switch" id="weekly-switch" role="switch" aria-checked="false" data-i18n-label="personalize.pill.weekly"></button>
+          </div>
+        </div>
+        <div class="group-label" data-i18n="personalize.usage"></div>
+        <div class="group" id="usage-show">
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="personalize.part.claude"></div></div>
+            <select class="select" id="usage-claude" data-tool="claude" data-i18n-label="personalize.part.claude">
+              <option value="left" data-i18n="personalize.usage.left"></option>
+              <option value="used" data-i18n="personalize.usage.used"></option>
+            </select>
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="personalize.part.codex"></div></div>
+            <select class="select" id="usage-codex" data-tool="codex" data-i18n-label="personalize.part.codex">
+              <option value="left" data-i18n="personalize.usage.left"></option>
+              <option value="used" data-i18n="personalize.usage.used"></option>
+            </select>
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="personalize.part.antigravity"></div></div>
+            <select class="select" id="usage-antigravity" data-tool="antigravity" data-i18n-label="personalize.part.antigravity">
+              <option value="left" data-i18n="personalize.usage.left"></option>
+              <option value="used" data-i18n="personalize.usage.used"></option>
+            </select>
+          </div>
+        </div>
+        <p class="caption" data-i18n="personalize.usage.detail"></p>
+        <div class="group-label" data-i18n="personalize.media"></div>
+        <div class="tcards">
+          <div class="tcard"><span class="pic" data-pic="media-bars"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="personalize.bars"></div><div class="row-sub" data-i18n="personalize.bars.detail"></div></div><button class="switch" id="bars-switch" role="switch" aria-checked="true" data-i18n-label="personalize.bars.label"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="media-progress"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="personalize.progress"></div><div class="row-sub" data-i18n="personalize.progress.detail"></div></div><button class="switch" id="progress-switch" role="switch" aria-checked="true" data-i18n-label="personalize.progress"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="media-brightness"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="personalize.brightness"></div><div class="row-sub" data-i18n="personalize.brightness.detail"></div></div><button class="switch" id="brightness-slider-switch" role="switch" aria-checked="true" data-i18n-label="personalize.brightness"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="media-mixer"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="personalize.mixer"></div><div class="row-sub" data-i18n="personalize.mixer.detail"></div></div><button class="switch" id="mixer-switch" role="switch" aria-checked="true" data-i18n-label="personalize.mixer"></button></div></div>
+        </div>
+        <div class="group choice" id="sensitivity-group">
+          <div class="row-title" data-i18n="personalize.sensitivity"></div><div class="row-sub" data-i18n="personalize.sensitivity.detail"></div>
+          <div class="cards" id="sensitivity-seg">
+            <button data-v="0.6"><span class="pic" data-pic="sensitivity" style="--amp:.4"></span><span data-i18n="personalize.sensitivity.low"></span></button>
+            <button data-v="1"><span class="pic" data-pic="sensitivity" style="--amp:.7"></span><span data-i18n="personalize.sensitivity.normal"></span></button>
+            <button data-v="1.6"><span class="pic" data-pic="sensitivity" style="--amp:1"></span><span data-i18n="personalize.sensitivity.high"></span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="theme">
+        <header class="page-head"><h1 data-i18n="theme"></h1><p data-i18n="theme.about"></p></header>
+        <div class="group choice" id="theme-seg">
+          <div class="row-title" data-i18n="theme.basic"></div><div class="row-sub" data-i18n="theme.basic.detail"></div>
+          <div class="cards">
+            <button data-v="system"><span class="pic" data-pic="theme-system"></span><span data-i18n="theme.system"></span></button>
+            <button data-v="light"><span class="pic" data-pic="theme-light"></span><span data-i18n="theme.light"></span></button>
+            <button data-v="dark"><span class="pic" data-pic="theme-dark"></span><span data-i18n="theme.dark"></span></button>
+          </div>
+          <div class="row-title sub" data-i18n="theme.colored"></div><div class="row-sub" data-i18n="theme.colored.detail"></div>
+          <div class="cards four">
+            <button data-v="graphite"><span class="pic" data-pic="theme-graphite"></span><span data-i18n="theme.graphite"></span></button>
+            <button data-v="night"><span class="pic" data-pic="theme-night"></span><span data-i18n="theme.night"></span></button>
+            <button data-v="forest"><span class="pic" data-pic="theme-forest"></span><span data-i18n="theme.forest"></span></button>
+            <button data-v="sand"><span class="pic" data-pic="theme-sand"></span><span data-i18n="theme.sand"></span></button>
+            <button data-v="teal"><span class="pic" data-pic="theme-teal"></span><span data-i18n="theme.teal"></span></button>
+            <button data-v="orange"><span class="pic" data-pic="theme-orange"></span><span data-i18n="theme.orange"></span></button>
+            <button data-v="purple"><span class="pic" data-pic="theme-purple"></span><span data-i18n="theme.purple"></span></button>
+          </div>
+          <div class="row-title sub" data-i18n="theme.glass"></div><div class="row-sub" data-i18n="theme.glass.detail"></div>
+          <div class="cards four">
+            <button data-v="frosted-dark"><span class="pic" data-pic="theme-frosted-dark"></span><span data-i18n="theme.frosted-dark"></span></button>
+            <button data-v="frosted-light"><span class="pic" data-pic="theme-frosted-light"></span><span data-i18n="theme.frosted-light"></span></button>
+            <button data-v="clear-glass"><span class="pic" data-pic="theme-clear-glass"></span><span data-i18n="theme.clear-glass"></span></button>
+            <button data-v="smoked-glass"><span class="pic" data-pic="theme-smoked-glass"></span><span data-i18n="theme.smoked-glass"></span></button>
+            <button data-v="obsidian-glass"><span class="pic" data-pic="theme-obsidian-glass"></span><span data-i18n="theme.obsidian-glass"></span></button>
+            <button data-v="sapphire-glass"><span class="pic" data-pic="theme-sapphire-glass"></span><span data-i18n="theme.sapphire-glass"></span></button>
+          </div>
+        </div>
+        <div class="group" id="adapt-group">
+          <div class="row preview">
+            <div class="row-text"><div class="row-title" data-i18n="theme.adapt"></div><div class="row-sub" data-i18n="theme.adapt.detail"></div></div>
+            <span class="pic night" data-pic="adapt"></span>
+            <button class="switch" id="adapt-switch" role="switch" aria-checked="true" data-i18n-label="theme.adapt"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="keys">
+        <header class="page-head"><h1 data-i18n="keys"></h1><p data-i18n="keys.about"></p></header>
+        <div class="group">
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="keys.visibility"></div><div class="row-sub" id="hk-sub"></div></div>
+            <button class="hotkey" id="hotkey" data-i18n-label="keys.visibility.label"></button>
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="keys.lock"></div><div class="row-sub" id="lock-sub"></div></div>
+            <button class="hotkey" id="lock-btn" data-i18n-label="keys.lock.label"></button>
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="keys.lock_keyboard"></div><div class="row-sub" id="lock-hk-sub"></div></div>
+            <button class="hotkey" id="lock-hotkey" data-i18n-label="keys.lock_keyboard.label"></button>
+          </div>
+        </div>
+        <div class="group">
+          <div class="row preview">
+            <div class="row-text"><div class="row-sub" data-i18n="keys.locked"></div></div>
+            <span class="pic" data-pic="locked"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="shortcuts">
+        <header class="page-head"><h1 data-i18n="apps"></h1><p data-i18n="apps.about"></p></header>
+        <div class="sticky">
+          <div class="stage">
+            <div class="island-big" aria-hidden="true">
+              <svg class="ib-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7.6" stroke-width="2.6" stroke-dasharray="2.6 3.37"/><circle cx="12" cy="12" r="5.6" stroke-width="1.6"/><circle cx="12" cy="12" r="2" stroke-width="1.6"/></svg>
+              <span class="ib-tabs" id="ib-tabs"></span>
+              <svg class="ib-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5l6 6-3 1-3.5 3.5-.5 4-2-2-4.5 4.5M9 13l-2-2 4-.5L14.5 7z"/></svg>
+              <span class="ib-art"></span>
+              <span class="ib-line ib-title"></span>
+              <span class="ib-line ib-artist"></span>
+              <span class="ib-bar"><i></i></span>
+              <span class="ib-time">1:10</span>
+              <span class="ib-time ib-total">3:20</span>
+              <svg class="ib-ctl ib-prev" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.4v14H6zM19 5.6v12.8a.8.8 0 0 1-1.2.7L9.5 12.7a.8.8 0 0 1 0-1.4l8.3-6.4a.8.8 0 0 1 1.2.7z"/></svg>
+              <span class="ib-play"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></span>
+              <svg class="ib-ctl ib-next" viewBox="0 0 24 24" fill="currentColor"><path d="M18 5h-2.4v14H18zM5 5.6v12.8a.8.8 0 0 0 1.2.7l8.3-6.4a.8.8 0 0 0 0-1.4L6.2 4.9a.8.8 0 0 0-1.2.7z"/></svg>
+              <svg class="ib-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5h3l4-3.5v12l-4-3.5H5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+              <span class="ib-vol"><i></i></span>
+              <span class="ib-pct">60%</span>
+              <span class="ib-div"></span>
+              <span class="ib-apps" id="ib-apps"></span>
+            </div>
+          </div>
+          <div class="sel-head"><span class="group-label" data-i18n="apps.selected"></span><span class="sel-count" id="sel-count"></span></div>
+          <div class="chips" id="chips"></div>
+        </div>
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+          <input id="q" data-i18n-placeholder="apps.search" data-i18n-label="apps.search" autocomplete="off" spellcheck="false">
+          <span class="count" id="app-count"></span>
+        </label>
+        <div class="group list" id="list"><div class="none" data-i18n="apps.loading"></div></div>
+      </section>
+
+      <section class="page" data-page="volume">
+        <header class="page-head"><h1 data-i18n="indicators"></h1><p data-i18n="indicators.about"></p></header>
+        <div class="tcards">
+          <div class="tcard"><span class="pic" data-pic="hud-volume"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="indicators.volume"></div><div class="row-sub" data-i18n="indicators.volume.detail"></div></div><button class="switch" id="hud-switch" role="switch" aria-checked="true" data-i18n-label="indicators.volume"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="hud-brightness"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="indicators.brightness"></div><div class="row-sub" data-i18n="indicators.brightness.detail"></div></div><button class="switch" id="brightness-switch" role="switch" aria-checked="true" data-i18n-label="indicators.brightness"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="windows-osd"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="indicators.hide_windows"></div><div class="row-sub" data-i18n="indicators.hide_windows.detail"></div></div><button class="switch" id="windows-osd-switch" role="switch" aria-checked="true" data-i18n-label="indicators.hide_windows"></button></div></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="notices">
+        <header class="page-head"><h1 data-i18n="notices"></h1><p data-i18n="notices.about"></p></header>
+        <div class="tcards">
+          <div class="tcard"><span class="pic" data-pic="card-charging"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.charging"></div><div class="row-sub" data-i18n="notices.charging.detail"></div></div><button class="switch" id="charging-switch" role="switch" aria-checked="true" data-i18n-label="notices.charging"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="card-low-battery"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.low_battery"></div><div class="row-sub" data-i18n="notices.low_battery.detail"></div></div><button class="switch" id="low-battery-switch" role="switch" aria-checked="true" data-i18n-label="notices.low_battery"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="card-bluetooth"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.bluetooth"></div><div class="row-sub" data-i18n="notices.bluetooth.detail"></div></div><button class="switch" id="bluetooth-switch" role="switch" aria-checked="true" data-i18n-label="notices.bluetooth"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="card-lock-keys"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.lock_keys"></div><div class="row-sub" data-i18n="notices.lock_keys.detail"></div></div><button class="switch" id="lock-keys-switch" role="switch" aria-checked="true" data-i18n-label="notices.lock_keys"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="card-mic-camera"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.mic_camera"></div><div class="row-sub" data-i18n="notices.mic_camera.detail"></div></div><button class="switch" id="mic-camera-switch" role="switch" aria-checked="true" data-i18n-label="notices.mic_camera"></button></div></div>
+          <div class="tcard"><span class="pic" data-pic="card-claude-code"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.claude_code"></div><div class="row-sub" data-i18n="notices.claude_code.detail"></div></div><button class="switch" id="claude-code-switch" role="switch" aria-checked="false" data-i18n-label="notices.claude_code"></button></div></div>
+        </div>
+        <div class="group choice" id="glow-group">
+          <div class="row-title" data-i18n="notices.glow"></div><div class="row-sub" data-i18n="notices.glow.detail"></div>
+          <div class="cards two" id="glow-events">
+            <button data-v="claude_done" aria-pressed="false"><span class="pic" data-pic="glow-done"></span><span data-i18n="notices.glow.done"></span></button>
+            <button data-v="claude_asks" aria-pressed="false"><span class="pic" data-pic="glow-asks"></span><span data-i18n="notices.glow.asks"></span></button>
+          </div>
+          <div id="glow-more">
+            <div class="row-title sub" data-i18n="notices.glow.style"></div><div class="row-sub" data-i18n="notices.glow.style.detail"></div>
+            <div class="cards" id="glow-style-seg">
+              <button data-v="line"><span class="pic" data-pic="glow-line"></span><span data-i18n="notices.glow.line"></span></button>
+              <button data-v="curtain"><span class="pic" data-pic="glow-curtain"></span><span data-i18n="notices.glow.curtain"></span></button>
+              <button data-v="centered"><span class="pic" data-pic="glow-centered"></span><span data-i18n="notices.glow.centered"></span></button>
+            </div>
+            <div class="row-title sub" data-i18n="notices.glow.screens"></div>
+            <div class="cards two" id="glow-screens-seg">
+              <button data-v="island"><span class="pic" data-pic="glow-island"></span><span data-i18n="notices.glow.screens.island"></span></button>
+              <button data-v="all"><span class="pic" data-pic="glow-all"></span><span data-i18n="notices.glow.screens.all"></span></button>
+            </div>
+          </div>
+        </div>
+        <div class="group choice">
+          <div class="row-title" data-i18n="notices.ai_usage"></div><div class="row-sub" data-i18n="notices.ai_usage.detail"></div>
+          <div class="cards" id="ai-usage-seg">
+            <button data-v="off"><span class="pic" data-pic="usage-off"></span><span data-i18n="notices.ai_usage.off"></span></button>
+            <button data-v="steps"><span class="pic" data-pic="usage-steps"></span><span data-i18n="notices.ai_usage.steps"></span></button>
+            <button data-v="low"><span class="pic" data-pic="usage-low"></span><span data-i18n="notices.ai_usage.low"></span></button>
+          </div>
+        </div>
+        <div class="group choice" id="ai-step-group">
+          <div class="row-title" data-i18n="notices.ai_usage.step"></div><div class="row-sub" data-i18n="notices.ai_usage.step.detail"></div>
+          <div class="cards four" id="ai-step-seg">
+            <button data-v="5"></button>
+            <button data-v="10"></button>
+            <button data-v="20"></button>
+            <button data-v="25"></button>
+          </div>
+        </div>
+        <p class="caption" data-i18n="notices.caption"></p>
+      </section>
+
+      <section class="page" data-page="about">
+        <div class="about-hero">
+          <svg class="about-icon" viewBox="0 0 256 256" aria-hidden="true"><use href="#icon-plate" class="icon-plate"/><path class="icon-line" d="M50 88H87Q96 88 96 97V110A14 14 0 0 0 110 124H146A14 14 0 0 0 160 110V97Q160 88 169 88H206" stroke-width="14"/></svg>
+          <h2>Notchee</h2>
+          <p id="about-sub"></p>
+        </div>
+        <div class="group">
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="about.tour"></div></div>
+            <button class="btn" id="show-tour" data-i18n="about.tour.show"></button>
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="about.file"></div><div class="row-sub mono">%APPDATA%\Notchee\settings.toml</div></div>
+            <button class="btn" id="edit-file" data-i18n="common.open"></button>
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="about.folder"></div><div class="row-sub" data-i18n="about.folder.detail"></div></div>
+            <button class="btn" id="show-file" data-i18n="common.show"></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="tour-intro" id="tour-intro" hidden>
+  <div class="tour-box">
+    <div class="stage tour-stage" id="tour-demo" aria-hidden="true">
+      <div class="td-island">
+        <div class="td-body" id="td-body">
+          <div class="td-pane" data-tab="shelf"><span class="td-tile"><svg viewBox="0 0 44 54" aria-hidden="true"><path d="M6 1h22l15 15v31a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z" fill="#f2f2f3"/><path d="M28 1l15 15H34a6 6 0 0 1-6-6z" fill="#b9b9c2"/><path d="M10 28h24M10 36h24M10 44h14" stroke="#b9b9c2" stroke-width="3" stroke-linecap="round"/></svg><i></i></span><span class="td-tile"><svg viewBox="0 0 44 54" aria-hidden="true"><path d="M6 1h22l15 15v31a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z" fill="#f2f2f3"/><path d="M28 1l15 15H34a6 6 0 0 1-6-6z" fill="#b9b9c2"/><path d="M10 28h24M10 36h24M10 44h14" stroke="#b9b9c2" stroke-width="3" stroke-linecap="round"/></svg><i></i></span><span class="td-tile"><svg viewBox="0 0 44 54" aria-hidden="true"><path d="M6 1h22l15 15v31a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z" fill="#f2f2f3"/><path d="M28 1l15 15H34a6 6 0 0 1-6-6z" fill="#b9b9c2"/><path d="M10 28h24M10 36h24M10 44h14" stroke="#b9b9c2" stroke-width="3" stroke-linecap="round"/></svg><i></i></span></div>
+          <div class="td-pane" data-tab="clipboard"><span class="td-clip"><i></i></span><span class="td-clip"><i></i></span><span class="td-clip"><i></i></span></div>
+          <div class="td-pane" data-tab="timer"><span class="td-clock">05:00</span></div>
+        </div>
+      </div>
+      <span class="td-file"><svg viewBox="0 0 44 54" aria-hidden="true"><path d="M6 1h22l15 15v31a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z" fill="#f2f2f3"/><path d="M28 1l15 15H34a6 6 0 0 1-6-6z" fill="#b9b9c2"/><path d="M10 28h24M10 36h24M10 44h14" stroke="#b9b9c2" stroke-width="3" stroke-linecap="round"/></svg></span>
+      <span class="td-keys" id="td-keys"></span>
+      <span class="td-tap"></span>
+      <svg class="td-mouse" viewBox="0 0 24 34" aria-hidden="true"><rect x="1" y="1" width="22" height="32" rx="11" fill="#1c1c1f" stroke="#f2f2f3" stroke-width="1.5"/><path d="M12 1a11 11 0 0 1 11 11v2H12z" fill="#f2f2f3"/></svg>
+      <svg class="td-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5v17.2l4.6-4.3 3 6.6 3.2-1.5-3-6.5h6.4z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="tour-copy"><h2></h2><p></p></div>
+    <div class="tour-foot"><span class="tour-bar"><i></i></span><span class="tour-acts"><button class="tour-skip" data-i18n="tour.skip"></button><button class="tour-next"></button></span></div>
+  </div>
+</div>
+<script src="bridge.js"></script>
+<script src="pics.js"></script>
+<script src="pages/about.js"></script>
+<script src="pages/general.js"></script>
+<script src="pages/keys.js"></script>
+<script src="pages/notices.js"></script>
+<script src="pages/personalize.js"></script>
+<script src="pages/shortcuts.js"></script>
+<script src="pages/theme.js"></script>
+<script src="pages/tour.js"></script>
+<script src="pages/volume.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
