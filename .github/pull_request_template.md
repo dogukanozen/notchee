@@ -1,6 +1,6 @@
 Closes #
 
-<!-- The number of the issue this pull request addresses. A check fails without it. -->
+<!-- The number of the issue this pull request addresses. A check fails without it (not needed for translation-only PRs changing only locales/). -->
 
 ## Summary
 
@@ -19,4 +19,4 @@ include before and after numbers.
 <!-- Which AI tools you used and for what, or "none". See "Use of AI" in CONTRIBUTING.md. -->
 
 - [ ] I understand every line of this change and can explain it without the AI.
-- [ ] `cargo fmt`, `cargo clippy -D warnings`, `cargo test` and the settings UI tests pass.
+- [ ] `cargo fmt`, `cargo clippy -D warnings`, `cargo test`, the settings UI tests, and Prettier pass.

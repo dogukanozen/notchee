@@ -1608,7 +1608,13 @@ img.ico {
   height: 30px;
   background:
     linear-gradient(90deg, rgba(var(--c), 0.25), rgb(var(--c)) 50%, rgba(var(--c), 0.25)) top / 100% 1px no-repeat,
-    radial-gradient(48% 100% at 50% 0, rgba(var(--c), 0.7), rgba(var(--c), 0.26) 40%, rgba(var(--c), 0.07) 70%, transparent);
+    radial-gradient(
+      48% 100% at 50% 0,
+      rgba(var(--c), 0.7),
+      rgba(var(--c), 0.26) 40%,
+      rgba(var(--c), 0.07) 70%,
+      transparent
+    );
   transform-origin: 50% 0;
 }
 .cards button:hover .glow:not(.still) {

@@ -21,11 +21,14 @@ HTML/CSS/JS in `ui/`. UI text lives in `locales/<tag>/<area>.json`.
 
 - Check one crate while working: `cargo check -p <crate>`, `cargo test -p notchee-core`.
 - Before you finish, run the full gate once:
-  - `cargo fmt --all`
-  - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
-  - `cargo test --workspace`
+  - `cargo fmt --all --check`
+  - `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`
+  - `cargo test --workspace --all-features --locked`
+  - `cargo check --workspace --release --locked`
   - `node crates/settings/scripts/ui.test.cjs`
-- Settings app formatting: `npx prettier@3 --write crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs`
+  - `npx --yes prettier@3 --check crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs`
+  - `cargo deny check` (when `cargo-deny` is installed)
+- Settings app formatting: `npx --yes prettier@3 --write crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs`
 - Do not build with `--release` unless measuring. If a build fails because `notchee.exe` is locked, the island is
   running; ask the user before stopping it.
 - Never assume a clippy warning or test failure was already there; `main` is kept clean.

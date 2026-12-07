@@ -123,7 +123,7 @@
       const parts = [];
       for (const [i, z] of zones.entries()) {
         let x = i === 0 ? 8 : i === zones.length - 1 ? width - 8 - span(z) : (width - span(z)) / 2;
-        for (const id of z) parts.push({ id, left: x, width: size(id) }), (x += size(id) + 6);
+        for (const id of z) (parts.push({ id, left: x, width: size(id) }), (x += size(id) + 6));
       }
       return { width, content, cap: 360, fits: content <= 360, parts: parts.length ? parts : null };
     },

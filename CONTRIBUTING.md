@@ -63,22 +63,26 @@ cargo build -p notchee -p notchee-settings
 
 ## Checks
 
-CI (`.github/workflows/ci.yml`) runs exactly these, and a pull request must pass all of them:
+CI (`.github/workflows/ci.yml`) runs these checks, and a pull request must pass all of them:
 
 ```powershell
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo check --workspace --release --locked
 node crates/settings/scripts/ui.test.cjs
+npx --yes prettier@3 --check crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs
 ```
+
+A separate `deny` job also runs `cargo deny check` (see `deny.toml`) to verify dependencies, licenses and advisories.
 
 While working, run only what you touched, for example `cargo test -p notchee-core` or `cargo check -p notchee`,
 and run the full set once before you push.
 
-The settings app's JavaScript and CSS are formatted with Prettier (configuration in `.prettierrc.json`):
+To format the settings app's JavaScript and CSS with Prettier (configuration in `.prettierrc.json`):
 
 ```powershell
-npx prettier@3 --write crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs
+npx --yes prettier@3 --write crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs
 ```
 
 ### Measuring

@@ -54,7 +54,7 @@ Caps Lock and Num Lock, microphone and camera in use.
 - English and Turkish.
 
 All of this is set in a separate settings app, which only runs while it is open. A short tour shows the basics on
-first run.
+first run. See [Out of scope](ARCHITECTURE.md#out-of-scope) for what Notchee deliberately leaves out.
 
 ## Performance
 
@@ -126,7 +126,7 @@ the "Desktop development with C++" workload).
 ```powershell
 git clone https://github.com/dogukanozen/notchee
 cd notchee
-cargo build --release -p notchee -p notchee-settings
+cargo build --release --locked -p notchee -p notchee-settings
 .\target\release\notchee.exe
 ```
 
@@ -164,12 +164,14 @@ Tokens are never stored, refreshed or written to any log.
 
 ## Contributing
 
-Bug reports, translations and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); for how
-the code fits together, see [ARCHITECTURE.md](ARCHITECTURE.md). If you work with an AI coding agent, it should
-read [AGENTS.md](AGENTS.md).
+Questions, setup tips and ideas are welcome in
+[GitHub Discussions](https://github.com/dogukanozen/notchee/discussions). Bug reports, translations and pull
+requests are welcome too — start with [CONTRIBUTING.md](CONTRIBUTING.md); for how the code fits together, see
+[ARCHITECTURE.md](ARCHITECTURE.md). If you work with an AI coding agent, it should read [AGENTS.md](AGENTS.md).
 
-**Translations:** each language is a folder in [`locales/`](locales). Copy `locales/en`, translate the values and
-build; no code changes are needed.
+**Translations:** each language is a folder in [`locales/`](locales) (`English` — source, `Türkçe` — complete). Copy
+`locales/en`, translate the values and build; no code changes are needed, and translation-only pull requests need no
+issue.
 
 ## License
 

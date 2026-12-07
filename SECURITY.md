@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release receives security fixes.
+Only the latest release (currently `main`, pre-release) receives security fixes.
 
 ## Reporting a vulnerability
 

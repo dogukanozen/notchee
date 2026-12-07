@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Questions and ideas
+    url: https://github.com/dogukanozen/notchee/discussions
+    about: Ask a question, share a setup, or discuss an idea before opening an issue.
   - name: Report a security vulnerability
     url: https://github.com/dogukanozen/notchee/security/advisories/new
     about: Please report security problems privately.

@@ -32,6 +32,25 @@ locales/                       UI text, one folder per language, one file per ar
 Dependencies point one way: `island` and `settings` depend on `win` and `core`; `win` depends on `core`; `core`
 depends on neither and never touches Windows APIs.
 
+```mermaid
+flowchart LR
+  core["notchee-core (platform-free)"]
+  win["notchee-win (shared Win32)"]
+  island["notchee (island exe)"]
+  settings["notchee-settings (Tauri UI)"]
+  toml["settings.toml in AppData"]
+  dwm["Windows.UI.Composition and Direct2D"]
+
+  win --> core
+  island --> win
+  island --> core
+  settings --> win
+  settings --> core
+  settings -. writes .-> toml
+  toml -. watched by .-> island
+  island --> dwm
+```
+
 ### `core`
 
 State and decisions, all unit-tested:
