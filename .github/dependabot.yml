@@ -11,6 +11,10 @@ updates:
       cargo:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # windows, windows-core and windows-numerics must move together, and a major version changes the API.
+      - dependency-name: "windows*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
