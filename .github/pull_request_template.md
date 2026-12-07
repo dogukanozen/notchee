@@ -1,6 +1,6 @@
 Closes #
 
-<!-- The number of the accepted issue this implements. Without it the pull request is closed automatically. -->
+<!-- The number of the issue this pull request addresses. A check fails without it. -->
 
 ## Summary
 
