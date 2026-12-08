@@ -175,6 +175,20 @@ pub fn set_hooks(text: Option<&str>, exe: Option<&str>) -> Result<Option<String>
     Ok(Some(out))
 }
 
+/// Claude Code's settings text without Notchee's hooks when they point at `exe`; `Ok(None)` when they point at another
+/// install or aren't there, so uninstalling one channel leaves the other's hooks in place.
+pub fn remove_hooks_of(text: Option<&str>, exe: &str) -> Result<Option<String>, String> {
+    let ours = text
+        .and_then(|t| serde_json::from_str::<Value>(t).ok())
+        .and_then(|v| v.get("hooks").and_then(Value::as_object).map(installed))
+        .is_some_and(|found| {
+            found
+                .iter()
+                .any(|(_, _, h)| h.get("command").and_then(Value::as_str).is_some_and(|c| c.eq_ignore_ascii_case(exe)))
+        });
+    if ours { set_hooks(text, None) } else { Ok(None) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,6 +268,19 @@ mod tests {
         let removed: Value = serde_json::from_str(&set_hooks(Some(&moved), None).unwrap().unwrap()).unwrap();
         assert_eq!(removed, serde_json::from_str::<Value>(user).unwrap(), "only Notchee's entries go");
         assert_eq!(set_hooks(Some(user), None), Ok(None));
+    }
+
+    #[test]
+    fn uninstalling_takes_out_only_the_hooks_of_that_install() {
+        let user = r#"{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "say done"}]}]}}"#;
+        let added = set_hooks(Some(user), Some(EXE)).unwrap().unwrap();
+        assert_eq!(remove_hooks_of(Some(&added), r"D:\Nightly\notchee.exe"), Ok(None), "another install's hooks stay");
+        let removed: Value =
+            serde_json::from_str(&remove_hooks_of(Some(&added), &EXE.to_uppercase()).unwrap().unwrap()).unwrap();
+        assert_eq!(removed, serde_json::from_str::<Value>(user).unwrap(), "paths compare without case");
+        assert_eq!(remove_hooks_of(Some(user), EXE), Ok(None));
+        assert_eq!(remove_hooks_of(None, EXE), Ok(None));
+        assert_eq!(remove_hooks_of(Some("{ broken"), EXE), Ok(None), "a broken file is left alone");
     }
 
     #[test]

@@ -24,9 +24,11 @@
 #if Channel == "nightly"
   #define AppName "Notchee Nightly"
   #define AppId "{{2BC41B4F-E5F5-4735-83E0-93E1662B4FB9}"
+  #define Icon "icon-nightly.ico"
 #else
   #define AppName "Notchee"
   #define AppId "{{E7537A5A-82E1-4C32-957D-83DAF91EA6AC}"
+  #define Icon "icon.ico"
 #endif
 
 [Setup]
@@ -55,7 +57,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir={#Output}
 OutputBaseFilename={#OutputName}
-SetupIconFile=..\crates\settings\icons\icon.ico
+SetupIconFile=..\crates\settings\icons\{#Icon}
 UninstallDisplayIcon={app}\notchee.exe
 UninstallDisplayName={#AppName}
 WizardStyle=modern
@@ -88,3 +90,5 @@ Filename: "{app}\notchee.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Fla
 [UninstallRun]
 ; only this install's processes: the other channel may be running from its own folder.
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""Get-Process notchee, notchee-settings -ErrorAction SilentlyContinue | Where-Object Path -like '{app}\*' | Stop-Process -Force"""; Flags: runhidden waituntilterminated; RunOnceId: "StopNotchee"
+; takes this install's Claude Code hooks out while the exe they call is still there.
+Filename: "{app}\notchee.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveClaudeHooks"

@@ -89,17 +89,27 @@ pub fn clear() {
 
 /// points Notchee's hooks in Claude Code's settings at `exe`, or takes them out; true when the file was written.
 pub fn set_hooks(exe: Option<&Path>) -> Result<bool, String> {
+    let exe = exe.map(|p| p.to_str().ok_or("the exe path isn't valid UTF-8")).transpose()?;
+    edit(exe.is_some(), |text| agent::set_hooks(text, exe))
+}
+
+/// takes Notchee's hooks out when they point at `exe`; the uninstaller calls it before the exe goes.
+pub fn remove_hooks_of(exe: &Path) -> Result<bool, String> {
+    let exe = exe.to_str().ok_or("the exe path isn't valid UTF-8")?;
+    edit(false, |text| agent::remove_hooks_of(text, exe))
+}
+
+fn edit(adds: bool, change: impl FnOnce(Option<&str>) -> Result<Option<String>, String>) -> Result<bool, String> {
     let file = claude_settings().ok_or("USERPROFILE is not set")?;
     let text = match std::fs::read_to_string(&file) {
         Ok(t) => Some(t),
         Err(e) if e.kind() == ErrorKind::NotFound => None,
         Err(e) => return Err(e.to_string()),
     };
-    if text.is_none() && exe.is_some() && !file.parent().is_some_and(Path::exists) {
+    if text.is_none() && adds && !file.parent().is_some_and(Path::exists) {
         return Err("Claude Code's folder isn't there".into());
     }
-    let exe = exe.map(|p| p.to_str().ok_or("the exe path isn't valid UTF-8")).transpose()?;
-    let Some(next) = agent::set_hooks(text.as_deref().map(|t| t.trim_start_matches('\u{feff}')), exe)? else {
+    let Some(next) = change(text.as_deref().map(|t| t.trim_start_matches('\u{feff}')))? else {
         return Ok(false);
     };
     let tmp = file.with_extension("json.notchee.tmp");

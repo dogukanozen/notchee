@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::sync::OnceLock;
 use std::time::Instant;
 
+use notchee_core::channel::Channel;
 use notchee_core::mark;
 use notchee_core::settings::{Hotkey, IslandSettings, MouseButton, Settings};
 use notchee_core::t;
@@ -100,7 +101,7 @@ pub fn add(hwnd: HWND) {
     d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     d.uCallbackMessage = WM_APP_TRAY;
     d.hIcon = icon();
-    for (dst, src) in d.szTip.iter_mut().zip(notchee_core::channel::Channel::current().name().encode_utf16()) {
+    for (dst, src) in d.szTip.iter_mut().zip(Channel::current().name().encode_utf16()) {
         *dst = src;
     }
     d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
@@ -172,7 +173,13 @@ fn light_taskbar() -> bool {
 fn icon() -> HICON {
     // SAFETY: both metrics calls take plain values.
     let size = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()) }.max(16);
-    let ink: u32 = if light_taskbar() { 0x00_00_00 } else { 0xFF_FF_FF };
+    // Nightly draws in the violet of its app icon (`icon.ps1`), so the two channels tell apart in the tray.
+    let ink: u32 = match (Channel::current(), light_taskbar()) {
+        (Channel::Stable, true) => 0x00_00_00,
+        (Channel::Stable, false) => 0xFF_FF_FF,
+        (Channel::Nightly, true) => 0x5B_45_C8,
+        (Channel::Nightly, false) => 0xB4_A5_FF,
+    };
     let n = size as usize;
     let scale = n as f32 / mark::SIZE;
     let stroke = mark::STROKE.max(mark::MIN_STROKE_PX / scale);

@@ -4,11 +4,11 @@ fn main() {
     parts.resize(4, "0");
     let numeric = parts.join(",");
     // the name Windows lists the exe under; it follows `notchee_core::channel::Channel::name`.
-    let name = match std::env::var("NOTCHEE_CHANNEL") {
-        Ok(c) if c.trim().eq_ignore_ascii_case("nightly") => "Notchee Nightly",
-        _ => "Notchee",
+    let (name, icon) = match std::env::var("NOTCHEE_CHANNEL") {
+        Ok(c) if c.trim().eq_ignore_ascii_case("nightly") => ("Notchee Nightly", "icon-nightly.ico"),
+        _ => ("Notchee", "icon.ico"),
     };
-    let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../settings/icons/icon.ico");
+    let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../settings/icons").join(icon);
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=NOTCHEE_CHANNEL");
     println!("cargo:rerun-if-changed={}", icon.display());

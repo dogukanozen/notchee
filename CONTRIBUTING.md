@@ -123,8 +123,8 @@ Performance and platform behavior are measured, not assumed:
 - **Settings app scripts** in `crates/settings/scripts/` (run with `pwsh` against a release build):
   - `drive.ps1` drives the window through UI Automation and restores your settings afterwards.
   - `measure.ps1` measures startup time, memory and exe size.
-  - `icon.ps1` renders `icons/*.svg` into `icon.ico` and the MSIX images in `packaging/assets` after an icon
-    change.
+  - `icon.ps1` renders `icons/*.svg` into `icon.ico`, Nightly's violet `icon-nightly.ico` and the MSIX images in
+    `packaging/assets` after an icon change.
 
 If your change touches drawing, animation or idle behavior, include before and after numbers in the pull request.
 

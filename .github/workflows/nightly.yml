@@ -68,8 +68,8 @@ jobs:
       # the build time is the tag's, so the update check knows which Nightly releases are newer.
       NOTCHEE_BUILT: ${{ needs.plan.outputs.built }}
       TAG: ${{ needs.plan.outputs.tag }}
-      # its own name and single-instance id, so it opens next to a stable settings app instead of focusing it.
-      TAURI_CONFIG: '{"productName":"Notchee Nightly Settings","identifier":"dev.dogukanozen.notchee.nightly.settings"}'
+      # its own name, icon and single-instance id, so it opens next to a stable settings app instead of focusing it.
+      TAURI_CONFIG: '{"productName":"Notchee Nightly Settings","identifier":"dev.dogukanozen.notchee.nightly.settings","bundle":{"icon":["icons/icon-nightly.ico"]}}'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

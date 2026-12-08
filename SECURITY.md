@@ -18,7 +18,7 @@ unless you prefer otherwise.
 Most useful are reports about the places where Notchee handles data that is not its own:
 
 - reading AI tool tokens and calling their usage endpoints (`crates/win/src/usage.rs`),
-- the Claude Code hooks it writes and the `--claude-hook` entry point (`crates/win/src/agent.rs`, `crates/island/src/main.rs`),
+- the Claude Code hooks it writes and the `--claude-hook` and `--uninstall` entry points (`crates/win/src/agent.rs`, `crates/island/src/main.rs`),
 - files dropped on the shelf and clipboard contents,
 - the settings file and the settings app's Tauri commands and content security policy.
 

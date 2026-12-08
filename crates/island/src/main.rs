@@ -8,9 +8,21 @@ use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetP
 use windows::core::Result;
 
 fn main() -> Result<()> {
-    if std::env::args().nth(1).as_deref() == Some(notchee_core::agent::HOOK_ARG) {
-        notchee_win::agent::receive();
-        return Ok(());
+    match std::env::args().nth(1).as_deref() {
+        Some(notchee_core::agent::HOOK_ARG) => {
+            notchee_win::agent::receive();
+            return Ok(());
+        }
+        // the installer runs it before deleting the exe, which Claude Code's hooks would otherwise still call.
+        Some("--uninstall") => {
+            if let Some(exe) = notchee_win::package::island_command()
+                && let Err(e) = notchee_win::agent::remove_hooks_of(&exe)
+            {
+                eprintln!("[Agent] can't update Claude Code's settings: {e}");
+            }
+            return Ok(());
+        }
+        _ => {}
     }
     // SAFETY: called once at startup before any window exists.
     unsafe {
