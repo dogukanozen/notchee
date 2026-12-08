@@ -15,6 +15,11 @@ Notchee is two programs that share one settings file:
 - **The settings app** (`notchee-settings.exe`) is a Tauri 2 window (WebView2) with plain HTML, CSS and JavaScript.
   It runs only while open and writes `%APPDATA%\Notchee\settings.toml`. The island watches that file and applies
   changes live.
+- **One exe, two roads.** Builds from GitHub run without a package; the Microsoft Store build runs inside an MSIX
+  package. `win::package` asks for the package identity, and the settings folder (the package's `LocalState`),
+  start with Windows (the manifest's `StartupTask`) and opening the settings app (by its AUMID) follow it. The
+  release channel (Stable or Nightly, `core::channel`) is fixed at build time and names the folder and the startup
+  entry, so both channels install side by side.
 
 Everything that can be decided without Windows lives in a platform-free core, where it is tested.
 
@@ -71,7 +76,8 @@ State and decisions, all unit-tested:
 ### `win`
 
 Windows work needed by both programs: safe window calls (`window.rs`: posting messages, timers, visibility,
-foreground, cursor), the settings file store and folder watcher (`store.rs`), start-with-Windows (`startup.rs`),
+foreground, cursor), package identity (`package.rs`), the settings file store and folder watcher (`store.rs`),
+start-with-Windows (`startup.rs`), the update check's request (`update.rs`),
 display list, app list and icons, hotkeys, locale resolution, process helpers, AI tool readers (`usage.rs`,
 `agent.rs`).
 

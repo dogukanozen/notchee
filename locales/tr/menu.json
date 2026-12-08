@@ -3,5 +3,6 @@
   "menu.hide": "Gizle",
   "menu.lock": "Kilitle",
   "menu.settings": "Ayarlar",
+  "menu.update": "{version} sürümünü al",
   "menu.quit": "Çıkış"
 }

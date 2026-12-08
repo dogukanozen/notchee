@@ -291,23 +291,23 @@ fn open(h: *mut c_void, what: &str) -> Result<Handle, String> {
     if h.is_null() { Err(format!("{what}: {}", windows::core::Error::from_thread().message())) } else { Ok(Handle(h)) }
 }
 
-struct Request<'a> {
-    host: &'a str,
-    port: u16,
+pub(crate) struct Request<'a> {
+    pub(crate) host: &'a str,
+    pub(crate) port: u16,
     /// https through the system's proxy; plain http goes straight to a loopback server.
-    secure: bool,
-    path: &'a str,
+    pub(crate) secure: bool,
+    pub(crate) path: &'a str,
 }
 
-struct Reply {
-    status: u32,
-    body: String,
+pub(crate) struct Reply {
+    pub(crate) status: u32,
+    pub(crate) body: String,
     /// seconds; a date instead of a number isn't read.
     retry_after: Option<u64>,
 }
 
 /// a GET, or a POST of `body`.
-fn send(r: &Request, headers: &str, body: Option<&str>) -> Result<Reply, String> {
+pub(crate) fn send(r: &Request, headers: &str, body: Option<&str>) -> Result<Reply, String> {
     let (host, path) = (HSTRING::from(r.host), HSTRING::from(r.path));
     let headers: Vec<u16> = headers.encode_utf16().collect();
     let (access, flags) = if r.secure {

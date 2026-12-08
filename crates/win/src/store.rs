@@ -1,7 +1,10 @@
+//! the settings file: `%APPDATA%\<channel>\` without a package, the package's own folder inside one.
+
 use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use notchee_core::channel::Channel;
 use windows::Win32::Foundation::WAIT_OBJECT_0;
 use windows::Win32::Storage::FileSystem::{
     FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FindFirstChangeNotificationW,
@@ -13,13 +16,39 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, w};
 
+use crate::package;
+
+const FILE: &str = "settings.toml";
+
 pub fn path() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Notchee").join("settings.toml"))
+    if package::packaged() {
+        return package::local_state().map(|d| d.join(FILE));
+    }
+    unpackaged(Channel::current())
+}
+
+fn unpackaged(channel: Channel) -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(channel.name()).join(FILE))
+}
+
+/// a Store install that has no settings yet copies the ones a GitHub build left; that file stays as it was, so going
+/// back to the GitHub build loses nothing.
+pub fn adopt() {
+    if !package::packaged() {
+        return;
+    }
+    let (Some(file), Some(earlier)) = (path(), unpackaged(Channel::Stable)) else { return };
+    if file.exists() || !earlier.exists() {
+        return;
+    }
+    if let Err(e) = std::fs::copy(&earlier, &file) {
+        eprintln!("[Settings] earlier settings copy failed: {e}");
+    }
 }
 
 /// temp file then rename, so the island never reads a half-written file.
 pub fn save(text: &str) -> io::Result<()> {
-    let file = path().ok_or_else(|| io::Error::other("APPDATA is not set"))?;
+    let file = path().ok_or_else(|| io::Error::other("no settings folder"))?;
     std::fs::create_dir_all(file.parent().unwrap())?;
     let tmp = file.with_extension("toml.tmp");
     std::fs::write(&tmp, text)?;

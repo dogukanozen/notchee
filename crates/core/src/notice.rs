@@ -42,6 +42,10 @@ pub enum Notice {
         turn: Turn,
         name: String,
     },
+    /// GitHub has a newer build than this one; `version` is what the card shows.
+    Update {
+        version: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +71,8 @@ impl Notice {
             | Self::Capture { .. }
             | Self::Usage { .. }
             | Self::UsageRenewed { .. }
-            | Self::Agent { turn: Turn::Done, .. } => 0,
+            | Self::Agent { turn: Turn::Done, .. }
+            | Self::Update { .. } => 0,
             Self::LowBattery { .. } | Self::Agent { turn: Turn::Asks, .. } => 1,
             Self::Volume | Self::Brightness | Self::Lock { .. } => 2,
         }

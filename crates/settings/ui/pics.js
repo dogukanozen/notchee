@@ -15,6 +15,7 @@
   // the tick of a Claude Code card, the same strokes as `mark_in` in island/scene/paint/hud.rs.
   const TICK = icon('<path d="M4.8 13l5.3 5L19.7 7.2"/>');
   const MARK = icon('<path d="M12 4.5v9.5M12 19v.5"/>');
+  const DOWNLOAD = icon('<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>');
   const BARS = '<i class="bars"><u></u><u></u><u></u><u></u></i>';
   const hud = (glyph, cls = '') => `<i class="hud-pic ${cls}">${glyph}<b></b></i>`;
   const open = part =>
@@ -94,6 +95,7 @@
     'usage-steps': usageCard('#d97757', 'Claude', 60, s),
     'usage-low': usageCard('#0d7dcc', 'Codex', 10, s),
     'card-claude-code': card(`<em style="color:#d97757">${TICK}</em>Notchee'de Claude…`, ''),
+    'card-update': card(`${DOWNLOAD}Notchee`, '0.2.0'),
     'card-mic-camera': '<i class="notch"></i><i class="dot mic hl"></i><i class="dot camera hl"></i>',
     'glow-done': `<i class="window max dark"></i><i class="glow line"></i>${claudeCard(TICK)}`,
     'glow-asks': `<i class="window max dark"></i><i class="glow line twice"></i>${claudeCard(MARK)}`,

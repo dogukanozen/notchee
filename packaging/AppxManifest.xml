@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the Store package; msix.ps1 fills in the identity and version. Ids here match crates/win/src/package.rs. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+
+  <Identity Name="${IdentityName}" Publisher="${Publisher}" Version="${Version}" ProcessorArchitecture="${Arch}" />
+
+  <Properties>
+    <DisplayName>Notchee</DisplayName>
+    <PublisherDisplayName>${PublisherDisplayName}</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="tr-tr" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Notchee" Executable="notchee.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Notchee" Description="A notch-style island for Windows"
+        BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png"
+        Square44x44Logo="assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- off until the user turns on start with Windows in the settings app. -->
+        <desktop:Extension Category="windows.startupTask" Executable="notchee.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="NotcheeStartup" Enabled="false" DisplayName="Notchee" />
+        </desktop:Extension>
+        <!-- what Claude Code's hooks run: the exe's own folder changes with every update. -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="notchee.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="notchee.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+    <Application Id="Settings" Executable="notchee-settings.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Notchee Settings" Description="Notchee's settings"
+        BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png"
+        Square44x44Logo="assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

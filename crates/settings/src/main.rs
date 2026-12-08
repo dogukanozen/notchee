@@ -56,6 +56,12 @@ fn startup_enabled() -> bool {
     startup::enabled()
 }
 
+/// the Store build, which the Store updates; the settings app then has no update channel to pick.
+#[tauri::command]
+fn packaged() -> bool {
+    notchee_win::package::packaged()
+}
+
 #[tauri::command]
 fn set_startup(on: bool) -> bool {
     startup::set(on);
@@ -138,7 +144,7 @@ fn pill_plan(pill: PillSettings) -> PillPreview {
 
 #[tauri::command]
 fn edit_file() -> Result<(), String> {
-    let file = notchee_win::store::path().ok_or("APPDATA is not set")?;
+    let file = notchee_win::store::path().ok_or("no settings folder")?;
     if !file.exists() {
         notchee_win::store::save(&default_file()).map_err(|e| e.to_string())?;
     }
@@ -148,7 +154,7 @@ fn edit_file() -> Result<(), String> {
 
 #[tauri::command]
 fn show_file() -> Result<(), String> {
-    let file = notchee_win::store::path().ok_or("APPDATA is not set")?;
+    let file = notchee_win::store::path().ok_or("no settings folder")?;
     let arg = if file.exists() {
         format!("/select,{}", file.display())
     } else {
@@ -188,6 +194,7 @@ fn main() {
             }
         }))
         .setup(|app| {
+            notchee_win::store::adopt();
             let handle = app.handle().clone();
             notchee_win::store::watch(move || {
                 if let Some(s) = store::changed() {
@@ -207,6 +214,7 @@ fn main() {
             hotkey_taken,
             startup_enabled,
             set_startup,
+            packaged,
             displays,
             pill_plan,
             edit_file,

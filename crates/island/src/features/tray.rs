@@ -31,6 +31,8 @@ thread_local! {
     static DIP: Cell<f32> = const { Cell::new(1.0) };
     /// the last morph frame, while one runs.
     static FRAME: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// whether the open menu has the update row, so a check finishing meanwhile doesn't shift the rows.
+    static UPDATE_ROW: Cell<bool> = const { Cell::new(false) };
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -38,13 +40,24 @@ pub enum Item {
     Visibility,
     Lock,
     Settings,
+    /// shown only while a newer build is out.
+    Update,
     Quit,
 }
 
 pub const ROWS: [Option<Item>; 5] =
     [Some(Item::Visibility), Some(Item::Lock), Some(Item::Settings), None, Some(Item::Quit)];
 
-pub fn lines(hidden: bool, island: &IslandSettings, locked: bool) -> Vec<Line> {
+/// `ROWS`, with the update row after Settings when a newer build is out.
+fn rows(update: bool) -> Vec<Option<Item>> {
+    let mut rows = ROWS.to_vec();
+    if update {
+        rows.insert(3, Some(Item::Update));
+    }
+    rows
+}
+
+pub fn lines(hidden: bool, island: &IslandSettings, locked: bool, update: Option<&str>) -> Vec<Line> {
     let button = match island.lock {
         MouseButton::Middle => Some(t!("mouse.middle")),
         MouseButton::Right => Some(t!("mouse.right")),
@@ -53,7 +66,8 @@ pub fn lines(hidden: bool, island: &IslandSettings, locked: bool) -> Vec<Line> {
         MouseButton::Off => None,
     };
     let text = |h: Option<Hotkey>| h.map(|h| h.to_string());
-    ROWS.iter()
+    rows(update.is_some())
+        .iter()
         .map(|row| {
             let Some(item) = row else { return Line::Separator };
             let (label, accel, checked) = match item {
@@ -62,6 +76,7 @@ pub fn lines(hidden: bool, island: &IslandSettings, locked: bool) -> Vec<Line> {
                 }
                 Item::Lock => (t!("menu.lock"), text(island.lock_hotkey).or(button.clone()), locked),
                 Item::Settings => (t!("menu.settings"), None, false),
+                Item::Update => (t!("menu.update", version = update.unwrap_or_default()), None, false),
                 Item::Quit => (t!("menu.quit"), None, false),
             };
             Line::Item { label, accel, checked }
@@ -85,7 +100,7 @@ pub fn add(hwnd: HWND) {
     d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     d.uCallbackMessage = WM_APP_TRAY;
     d.hIcon = icon();
-    for (dst, src) in d.szTip.iter_mut().zip("Notchee".encode_utf16()) {
+    for (dst, src) in d.szTip.iter_mut().zip(notchee_core::channel::Channel::current().name().encode_utf16()) {
         *dst = src;
     }
     d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
@@ -240,7 +255,9 @@ fn show_menu(hwnd: HWND, mut at: POINT, keyboard: bool) {
     }
     let island = crate::app::settings::current().island;
     let locked = with_scene(|s| s.locked()).unwrap_or(false);
-    let lines = lines(shell::user_hidden(), &island, locked);
+    let update = crate::features::update::available().map(|r| notchee_core::update::label(&r.tag));
+    UPDATE_ROW.set(update.is_some());
+    let lines = lines(shell::user_hidden(), &island, locked, update.as_deref());
     let anchor = if keyboard { icon_rect(hwnd, at) } else { RECT { left: at.x, top: at.y, right: at.x, bottom: at.y } };
     if let Some(Err(e)) = with_scene(|s| s.open_menu(anchor, &lines, keyboard)) {
         eprintln!("[Shell] menu failed to open: {e}");
@@ -248,12 +265,13 @@ fn show_menu(hwnd: HWND, mut at: POINT, keyboard: bool) {
 }
 
 fn choose(hwnd: HWND, row: usize) {
-    match ROWS.get(row).copied().flatten() {
+    match rows(UPDATE_ROW.get()).get(row).copied().flatten() {
         Some(Item::Visibility) => shell::toggle_hidden(hwnd),
         Some(Item::Lock) => {
             with_scene(|s| s.set_locked(!s.locked()));
         }
         Some(Item::Settings) => crate::app::settings::open(),
+        Some(Item::Update) => crate::features::update::open(),
         // SAFETY: posted from the window thread to end its own message loop.
         Some(Item::Quit) => unsafe { PostQuitMessage(0) },
         None => {}

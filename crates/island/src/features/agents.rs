@@ -69,7 +69,7 @@ fn apply(hwnd: HWND, on: bool) {
     if HOOKED.replace(Some(on)) == Some(on) {
         return;
     }
-    let exe = std::env::current_exe().ok().filter(|_| on);
+    let exe = notchee_win::package::island_command().filter(|_| on);
     if let Err(e) = agent::set_hooks(exe.as_deref()) {
         eprintln!("[Agent] can't update Claude Code's settings: {e}");
     }

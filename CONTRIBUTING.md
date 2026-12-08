@@ -123,21 +123,38 @@ Performance and platform behavior are measured, not assumed:
 - **Settings app scripts** in `crates/settings/scripts/` (run with `pwsh` against a release build):
   - `drive.ps1` drives the window through UI Automation and restores your settings afterwards.
   - `measure.ps1` measures startup time, memory and exe size.
-  - `icon.ps1` renders `icons/*.svg` into `icon.ico` after an icon change.
+  - `icon.ps1` renders `icons/*.svg` into `icon.ico` and the MSIX images in `packaging/assets` after an icon
+    change.
 
 If your change touches drawing, animation or idle behavior, include before and after numbers in the pull request.
 
 ### Releases
 
-Pushing a `v*` tag that matches the workspace version runs `.github/workflows/release.yml`: it tests and builds
-both architectures, and leaves a draft release with the archives, `SHA256SUMS`, `THIRD_PARTY_NOTICES.md` and a
-CycloneDX bill of materials. The archives get a build provenance attestation, which anyone can check:
+There are two channels. **Stable** goes to the Microsoft Store as an MSIX package and to GitHub releases as an
+installer; **Nightly** is a GitHub pre-release built from `main` and never goes to the Store. The channel is set at
+build time (`NOTCHEE_CHANNEL=nightly`, see `crates/core/src/channel.rs`), and the two install side by side. Which
+channel a build learns of updates from is a setting, Stable unless the user picks Nightly; the workflows stamp each
+build with its time (`NOTCHEE_BUILT`) so either build can compare itself with Nightly releases.
+
+- Pushing a `v*` tag that matches the workspace version runs `.github/workflows/release.yml`: it tests and builds
+  both architectures, and leaves a draft release with the installers, `SHA256SUMS`, `THIRD_PARTY_NOTICES.md` and a
+  CycloneDX bill of materials. A maintainer reviews the draft and publishes it; published releases cannot be
+  changed. Once the repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and `MSIX_PUBLISHER_DISPLAY_NAME`
+  hold the package identity from Partner Center, the same run leaves the Store's `.msixupload` as a workflow
+  artifact.
+- `.github/workflows/nightly.yml` runs every night and publishes `nightly-YYYYMMDD-HHMM` when `main` changed; it keeps
+  the newest seven.
+- Installers are unsigned and install per user, without an administrator prompt. The Store signs its package.
+- Build them locally from release exes with `packaging/installer.ps1` (needs Inno Setup 6) and
+  `packaging/msix.ps1` (needs the Windows SDK). Before a Store release, try the packaged build itself, since Nightly
+  only covers the build without a package: `msix.ps1 -KeepLayout`, then
+  `Add-AppxPackage -Register dist\msix\layout-x64\AppxManifest.xml` (Developer Mode).
+
+The installers get a build provenance attestation, which anyone can check:
 
 ```powershell
-gh attestation verify notchee-v0.1.0-windows-x64.zip --repo dogukanozen/notchee
+gh attestation verify notchee-v0.1.0-windows-x64-setup.exe --repo dogukanozen/notchee
 ```
-
-A maintainer reviews the draft and publishes it; published releases cannot be changed.
 
 ## Code style
 

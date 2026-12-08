@@ -18,6 +18,7 @@ pub mod shortcut;
 pub mod system;
 pub mod tools;
 pub mod tray;
+pub mod update;
 pub mod usage;
 
 use crate::app::feature::Feature;
@@ -39,5 +40,6 @@ pub static ALL: &[&dyn Feature] = &[
     &crate::features::shelf::Shelf,
     &crate::features::tools::Tools,
     &crate::features::tray::Tray,
+    &crate::features::update::Updates,
     &crate::features::usage::UsageCards,
 ];

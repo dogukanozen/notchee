@@ -149,7 +149,8 @@ Notchee with Windows, turn on **Start with Windows** in the settings app.
 - **Hide and show:** <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> (configurable).
 - **Settings:** the gear on the open island, or the tray icon.
 
-Settings live in `%APPDATA%\Notchee\settings.toml`. The file is commented, and the island applies changes as soon
+Settings live in `%APPDATA%\Notchee\settings.toml` (the Microsoft Store version keeps them in its own package
+folder; *Show file* in the settings app opens it). The file is commented, and the island applies changes as soon
 as it is saved, so you can also edit it by hand.
 
 ## Privacy
@@ -157,8 +158,10 @@ as it is saved, so you can also edit it by hand.
 Notchee has no account, no telemetry and no analytics. Settings and caches stay in `%APPDATA%\Notchee`. It only
 reads the clipboard, media sessions and devices to show them to you.
 
-The developer features above are the only ones that read other apps' data or touch the network, and only for the
-tools you turn on:
+Builds from GitHub ask `api.github.com` once a day whether a newer release is out, without a token or anything about
+you; turn it off under Notices → Updates. The Microsoft Store version never asks: the Store updates it.
+
+The developer features above are the only ones that read other apps' data, and only for the tools you turn on:
 
 - **Claude usage** reads Claude Code's sign-in token from `.credentials.json` in its folder and asks
   `api.anthropic.com` for your usage.

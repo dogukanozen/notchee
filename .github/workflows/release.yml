@@ -1,8 +1,10 @@
 name: release
 
-# a `v*` tag builds both architectures and leaves a draft release with the archives, their checksums, the
+# a `v*` tag builds both architectures and leaves a draft release with the installers, their checksums, the
 # third-party notices and a bill of materials; build provenance is attested. A person reviews the draft and
-# publishes it, after which immutable releases keep it as it is.
+# publishes it, after which immutable releases keep it as it is. The same run leaves the Store's .msixupload as a
+# workflow artifact once the package identity is set in the repository variables (MSIX_IDENTITY_NAME,
+# MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME, from Partner Center's Product identity page).
 on:
   push:
     tags: ["v*"]
@@ -36,6 +38,10 @@ jobs:
           persist-credentials: false
       # no build cache here: a release is built from scratch so nothing a pull request wrote can reach it.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # lets a stable build that follows Nightly know which Nightly releases are newer than itself.
+      - name: Build time
+        shell: bash
+        run: echo "NOTCHEE_BUILT=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
       - name: Check the tag names the version
         shell: bash
         env:
@@ -48,23 +54,76 @@ jobs:
           fi
       - run: cargo test --workspace --all-features --locked
       - run: cargo build --release --locked -p notchee -p notchee-settings
-      - name: Package
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") { return }
+          if (Get-Command choco -ErrorAction SilentlyContinue) {
+            choco install innosetup --no-progress -y
+          } else {
+            winget install --id JRSoftware.InnoSetup --exact --silent --accept-source-agreements --accept-package-agreements
+          }
+      - name: Installer
         shell: pwsh
         env:
           TAG: ${{ github.ref_name }}
           ARCH: ${{ matrix.arch }}
+        run: ./packaging/installer.ps1 -Version $env:TAG.TrimStart('v') -Arch $env:ARCH -Output dist -Name "notchee-$env:TAG-windows-$env:ARCH-setup"
+      - name: Store package
+        if: vars.MSIX_IDENTITY_NAME != ''
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
+          IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
         run: |
-          $name = "notchee-$env:TAG-windows-$env:ARCH"
-          New-Item -ItemType Directory -Force "dist/$name" | Out-Null
-          Copy-Item target/release/notchee.exe, target/release/notchee-settings.exe, LICENSE, README.md "dist/$name"
-          Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip"
-          Remove-Item -Recurse "dist/$name"
+          ./packaging/msix.ps1 -Version $env:TAG.TrimStart('v') -Arch $env:ARCH -Output msix `
+            -IdentityName $env:IDENTITY_NAME -Publisher $env:PUBLISHER -PublisherDisplayName $env:PUBLISHER_DISPLAY_NAME
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.arch }}
-          path: dist/*.zip
+          path: dist/*.exe
           if-no-files-found: error
           retention-days: 7
+      - if: vars.MSIX_IDENTITY_NAME != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msix-${{ matrix.arch }}
+          path: msix/*.msix
+          if-no-files-found: error
+          retention-days: 7
+
+  store:
+    name: store package
+    needs: build
+    if: vars.MSIX_IDENTITY_NAME != ''
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: msix-*
+          path: msix
+          merge-multiple: true
+      - name: Bundle
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ./packaging/msix.ps1 -Version $env:TAG.TrimStart('v') -Bundle -Output msix
+      # unsigned until the Store signs it, so it isn't a release asset; the Store submission takes it from here.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msixupload
+          path: msix/*.msixupload
+          if-no-files-found: error
+          retention-days: 30
 
   publish:
     name: draft release
@@ -97,7 +156,7 @@ jobs:
         run: sha256sum -- * > SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*.zip
+          subject-path: dist/*.exe
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}

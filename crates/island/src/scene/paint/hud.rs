@@ -102,6 +102,7 @@ impl Painter {
                 t!("card.renewed"),
             ),
             Notice::Agent { turn, name } => (Icon::Mark(*turn, Tool::Claude.color()), name.clone(), String::new()),
+            Notice::Update { version } => (Icon::Glyph("\u{E896}"), t!("card.update"), version.clone()),
             Notice::Volume | Notice::Brightness => return,
         };
         let b = &self.brushes;

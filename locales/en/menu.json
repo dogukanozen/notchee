@@ -3,5 +3,6 @@
   "menu.hide": "Hide",
   "menu.lock": "Lock",
   "menu.settings": "Settings",
+  "menu.update": "Get {version}",
   "menu.quit": "Quit"
 }

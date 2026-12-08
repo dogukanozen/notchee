@@ -90,7 +90,8 @@ const shapes = segButtons('#shape-seg', ['notch', 'island']),
   sens = segButtons('#sensitivity-seg', ['0.6', '1', '1.6']),
   glowEvents = segButtons('#glow-events', ['claude_done', 'claude_asks']),
   glowStyles = segButtons('#glow-style-seg', ['line', 'curtain', 'centered']),
-  glowScreens = segButtons('#glow-screens-seg', ['island', 'all']);
+  glowScreens = segButtons('#glow-screens-seg', ['island', 'all']),
+  channels = segButtons('#update-channel-seg', ['stable', 'nightly']);
 const reads = ['claude', 'codex', 'antigravity'].map(tool => new Element({ tool }));
 el('#usage-show').querySelectorAll = () => reads;
 const on = bs => bs.find(b => b.classList.contains('on')).dataset.v;
@@ -445,6 +446,14 @@ for (const [, src] of fs
   await light(glowScreens[1], 'picking screens saves');
   assert.equal(saved.at(-1).notices.glow_screens, 'all');
   assert.equal(on(glowScreens), 'all');
+  assert.equal(on(channels), 'stable', 'updates come from Stable unless picked');
+  assert.equal(channels[1].disabled, false);
+  await light(channels[1], 'picking Nightly saves');
+  assert.equal(saved.at(-1).notices.update_channel, 'nightly');
+  await light(el('#updates-switch'), 'turning updates off saves');
+  assert.equal(saved.at(-1).notices.updates, false);
+  assert.equal(el('#update-channel-group').classList.contains('off'), true, 'no channel without updates');
+  assert.equal(channels[0].disabled, true);
   const follow = saved.length + 1;
   el('#follow-switch').listeners.click();
   while (saved.length < follow && Date.now() < until + 4000) await new Promise(r => setTimeout(r, 2));

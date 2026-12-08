@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::channel::Channel;
 use crate::glow::Call;
 use crate::notice::Notice;
 
@@ -18,6 +19,10 @@ pub struct NoticeSettings {
     pub ai_usage_step: u8,
     /// on, the island adds its hooks to Claude Code's settings; off takes them out.
     pub claude_code: bool,
+    /// on, a build from GitHub asks GitHub once a day for a newer one; Store builds never ask.
+    pub updates: bool,
+    /// where updates come from, whichever channel this build is.
+    pub update_channel: Channel,
     /// the cards that also light the screen's top edge, by `glow::Call` id; empty lights nothing.
     pub glow: Vec<String>,
     pub glow_style: GlowStyle,
@@ -69,6 +74,8 @@ impl Default for NoticeSettings {
             ai_usage: AiUsage::Off,
             ai_usage_step: 10,
             claude_code: false,
+            updates: true,
+            update_channel: Channel::Stable,
             glow: vec!["claude_done".into(), "claude_asks".into()],
             glow_style: GlowStyle::Line,
             glow_screens: GlowScreens::Island,
@@ -90,6 +97,7 @@ impl NoticeSettings {
             Notice::Capture { .. } => self.mic_camera,
             Notice::Usage { .. } | Notice::UsageRenewed { .. } => self.ai_usage != AiUsage::Off,
             Notice::Agent { .. } => self.claude_code,
+            Notice::Update { .. } => self.updates,
             Notice::Volume | Notice::Brightness => true,
         }
     }
@@ -123,6 +131,11 @@ ai_usage_step = 10
 # When Claude Code finishes a turn or waits on you (a question or a permission prompt). On adds Notchee's hooks
 # to Claude Code's settings.json; off takes them out:
 claude_code = false
+# When a newer Notchee is on GitHub; asks GitHub once a day. Builds from the Microsoft Store update through the
+# Store and never ask:
+updates = true
+# Which builds those are: \"stable\" releases, or \"nightly\", built from the newest code every night (may break):
+update_channel = \"stable\"
 # Cards that also light the top edge of the screen: \"claude_done\" (Claude Code finished), \"claude_asks\" (it waits
 # on you); [] lights nothing. Not while a fullscreen app covers the island's screen, unless [island] fullscreen
 # is \"show\":
@@ -138,6 +151,7 @@ glow_screens = \"island\"
 #[cfg(test)]
 mod tests {
 
+    use crate::channel::Channel;
     use crate::notice::Notice;
     use crate::settings::{AiUsage, GlowScreens, GlowStyle, NoticeSettings, Settings, parse, write};
 
@@ -215,6 +229,28 @@ charging = true
         );
         assert!(text.contains("claude_code = true") && text.contains("# When Claude Code finishes"));
         assert_eq!(parse(&text), Ok(s));
+        let update = Notice::Update { version: "0.2.0".into() };
+        assert!(NoticeSettings::default().allows(&update), "builds from GitHub learn of updates unless turned off");
+        let mut s = Settings::default();
+        s.notices.updates = false;
+        assert!(!s.notices.allows(&update));
+        let text = write(
+            "[notices]
+charging = true
+",
+            None,
+            &s,
+        );
+        assert!(text.contains("updates = false") && text.contains("# When a newer Notchee"));
+        assert_eq!(parse(&text), Ok(s));
+        assert_eq!(NoticeSettings::default().update_channel, Channel::Stable, "every build follows Stable at first");
+        let mut s = Settings::default();
+        s.notices.update_channel = Channel::Nightly;
+        let text = write("[notices]\ncharging = true\n", None, &s);
+        assert!(text.contains("update_channel = \"nightly\"") && text.contains("# Which builds those are"));
+        assert_eq!(parse(&text), Ok(s));
+        let odd = parse("[notices]\nupdate_channel = \"beta\"\n");
+        assert!(odd.is_err(), "an unknown channel keeps the previous settings, as other bad values do");
     }
 
     #[test]

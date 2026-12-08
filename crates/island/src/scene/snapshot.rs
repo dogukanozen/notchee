@@ -410,6 +410,7 @@ fn card_sheet() -> Result<Frame> {
         },
         Notice::Agent { turn: notchee_core::agent::Turn::Done, name: "Notchee'de Claude Code bildirimi".into() },
         Notice::Agent { turn: notchee_core::agent::Turn::Asks, name: "notchee".into() },
+        Notice::Update { version: "0.2.0".into() },
     ] {
         let f = c.draw(|p, dc, base| match &n {
             Notice::Volume => p.draw_hud(dc, &m, base, false),

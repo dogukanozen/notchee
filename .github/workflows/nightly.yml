@@ -1,0 +1,145 @@
+name: nightly
+
+# every night `main` becomes a GitHub pre-release tagged nightly-YYYYMMDD-HHMM (UTC) when it changed since the last
+# one: the installers of both architectures, their checksums and build provenance. Nightly never goes to the Store.
+# The tags stay out of `v*`, so the release workflow and the tag rules for stable releases don't apply to them.
+on:
+  schedule:
+    - cron: "0 0 * * *" # 03:00 in Turkey
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # how many Nightly releases stay; older ones are deleted.
+  KEEP: 7
+
+jobs:
+  plan:
+    name: plan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      built: ${{ steps.plan.outputs.built }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(gh release list --limit 100 --json tagName --jq '.[].tagName | select(startswith("nightly-"))' | sort -r | head -n 1)
+          if [ -n "$last" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            built=$(gh api "repos/$GH_REPO/commits/$last" --jq .sha)
+            if [ "$built" = "$GITHUB_SHA" ]; then
+              echo "main has not changed since $last."
+              exit 0
+            fi
+          fi
+          built=$(date -u +%Y%m%d-%H%M)
+          echo "built=$built" >> "$GITHUB_OUTPUT"
+          echo "tag=nightly-$built" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ matrix.arch }})
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    env:
+      NOTCHEE_CHANNEL: nightly
+      # the build time is the tag's, so the update check knows which Nightly releases are newer.
+      NOTCHEE_BUILT: ${{ needs.plan.outputs.built }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      # its own name and single-instance id, so it opens next to a stable settings app instead of focusing it.
+      TAURI_CONFIG: '{"productName":"Notchee Nightly Settings","identifier":"dev.dogukanozen.notchee.nightly.settings"}'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # no build cache, as in release.yml: nothing a pull request wrote reaches a published build.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - run: cargo test --workspace --all-features --locked
+      - run: cargo build --release --locked -p notchee -p notchee-settings
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") { return }
+          if (Get-Command choco -ErrorAction SilentlyContinue) {
+            choco install innosetup --no-progress -y
+          } else {
+            winget install --id JRSoftware.InnoSetup --exact --silent --accept-source-agreements --accept-package-agreements
+          }
+      - name: Installer
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          $version = cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json |
+            ForEach-Object packages | Where-Object name -eq 'notchee' | ForEach-Object version
+          ./packaging/installer.ps1 -Version $version -Arch $env:ARCH -Channel nightly -Output dist `
+            -Name "notchee-$env:TAG-windows-$env:ARCH-setup"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-${{ matrix.arch }}
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: publish
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the release and delete old Nightly ones
+      id-token: write # sign the provenance attestation
+      attestations: write # store it
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: nightly-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.exe
+      # drafted first so the assets are in place before it is published; a published release can't change.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          notes="Built from \`main\` at $GITHUB_SHA. Nightly builds can break; the stable builds are under Releases."
+          gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "Notchee Nightly ${TAG#nightly-}" --notes "$notes" dist/*
+          gh release edit "$TAG" --draft=false
+      - name: Delete old Nightly releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName | select(startswith("nightly-"))' | sort -r | tail -n +"$((KEEP + 1))" |
+            while read -r old; do
+              gh release delete "$old" --yes --cleanup-tag || echo "::warning::$old could not be deleted."
+            done

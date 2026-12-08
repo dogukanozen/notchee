@@ -2,7 +2,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use notchee_core::settings::{Settings, TOUR_ARG, default_file, parse};
-use notchee_win::store::{edit, path, watch};
+use notchee_win::package;
+use notchee_win::store::{adopt, edit, path, watch};
 use notchee_win::window::post;
 use windows::Win32::Foundation::HWND;
 
@@ -14,26 +15,40 @@ pub fn current() -> Settings {
     CURRENT.lock().unwrap().clone().unwrap_or_default()
 }
 
-fn app() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?.with_file_name("notchee-settings.exe");
-    exe.exists().then_some(exe)
+enum App {
+    /// the settings app of this package, started through the package so it gets the same settings folder.
+    Packaged,
+    Beside(PathBuf),
 }
 
-fn launch(exe: &PathBuf, args: &[&str]) {
-    if let Err(e) = std::process::Command::new(exe).args(args).spawn() {
+fn app() -> Option<App> {
+    if package::packaged() {
+        return Some(App::Packaged);
+    }
+    let exe = std::env::current_exe().ok()?.with_file_name("notchee-settings.exe");
+    exe.exists().then_some(App::Beside(exe))
+}
+
+fn launch(app: &App, args: &[&str]) {
+    let r = match app {
+        App::Packaged => package::activate(package::SETTINGS_APP, &args.join(" ")).map_err(|e| e.to_string()),
+        App::Beside(exe) => std::process::Command::new(exe).args(args).spawn().map(|_| ()).map_err(|e| e.to_string()),
+    };
+    if let Err(e) = r {
         eprintln!("[Settings] settings app failed to open: {e}");
     }
 }
 
 pub fn open() {
     match app() {
-        Some(exe) => launch(&exe, &[]),
+        Some(app) => launch(&app, &[]),
         None => edit(),
     }
 }
 
 /// called before the window thread so the first scene uses the right settings.
 pub fn start(hwnd: HWND) {
+    adopt();
     let Some(file) = path() else { return };
     let first_run = !file.exists();
     if first_run {
@@ -43,8 +58,8 @@ pub fn start(hwnd: HWND) {
         }
     }
     load(&file);
-    if first_run && let Some(exe) = app() {
-        launch(&exe, &[TOUR_ARG]);
+    if first_run && let Some(app) = app() {
+        launch(&app, &[TOUR_ARG]);
     }
     let raw = hwnd.0 as isize;
     watch(move || {
