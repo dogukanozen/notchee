@@ -20,7 +20,8 @@ away and it folds back. It is written in Rust on the Windows compositor, so anim
 app is busy, and it does almost nothing while it waits: [about 0.3% of one CPU core and 32 MB of memory](#performance).
 
 > [!NOTE]
-> Notchee is in early development. There is no release yet; you can [build it from source](#build-from-source).
+> Notchee is in early development. There is no stable release yet; you can try a [Nightly build](#install) or
+> [build it from source](#build-from-source).
 
 ## Features
 
@@ -122,8 +123,21 @@ Where Notchee's CPU goes:
 
 ## Install
 
-There are no prebuilt downloads yet. Official builds will be published only through the channels listed here;
-a build from anywhere else is not from this project.
+Official builds come only from the channels listed here; a build from anywhere else is not from this project.
+
+- **Stable:** not released yet. It will come from the Microsoft Store, which installs and updates it, and as an
+  installer under [Releases](https://github.com/dogukanozen/notchee/releases).
+- **Nightly:** built from `main` every night it has changed, as a
+  [pre-release](https://github.com/dogukanozen/notchee/releases). Nightly builds can break. Download
+  `notchee-nightly-…-windows-x64-setup.exe` (`arm64` for Arm PCs) and run it.
+
+The installers are per user and need no administrator rights. They are not code-signed, so SmartScreen may warn
+before the first run (**More info → Run anyway**); each release has a `SHA256SUMS` file and a build provenance
+attestation to check the download against (`gh attestation verify <file> --repo dogukanozen/notchee`).
+
+Nightly installs next to Stable under its own name, **Notchee Nightly**, with a violet icon and its own settings.
+A build from GitHub shows a card when a newer Stable release is out; to hear about Nightly releases instead,
+choose Nightly under Notices → Updates. Uninstall from Windows **Settings → Apps**.
 
 ## Build from source
 
@@ -167,8 +181,8 @@ The developer features above are the only ones that read other apps' data, and o
   `api.anthropic.com` for your usage.
 - **Codex usage** asks your installed Codex CLI (`codex app-server`) on this computer.
 - **Antigravity usage** reads the running Antigravity server's local token and asks it on `127.0.0.1`.
-- **Claude Code cards** add hooks to Claude Code's `settings.json`; turning them off removes only Notchee's own
-  entries.
+- **Claude Code cards** add hooks to Claude Code's `settings.json`; turning them off, or uninstalling, removes only
+  Notchee's own entries.
 
 Tokens are never stored, refreshed or written to any log.
 
