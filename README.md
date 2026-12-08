@@ -11,6 +11,8 @@ screen, out of the way until your mouse goes there.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](#license)
 ![Windows 10 1809+ and 11](https://img.shields.io/badge/Windows-10%201809%2B%20%7C%2011-0078D4)
 
+<img src="docs/images/media.png" width="100%" alt="The open island under the top edge of the screen, showing the song that is playing with its progress, playback controls, a volume slider and three app shortcuts">
+
 </div>
 
 Notchee sits as a small pill at the top center of the screen. Move the mouse onto it and it springs open; move
@@ -38,8 +40,12 @@ app is busy, and it does almost nothing while it waits: [about 0.3% of one CPU c
 - **App shortcuts:** launch your favorite apps from the island.
 - **System:** CPU and memory, sampled only while the page is visible (hidden by default).
 
+<img src="docs/images/pages.png" width="100%" alt="Four side pages: clipboard history with text and an image, the timer at 15 minutes, and the Usage page with Claude, Codex and Antigravity rings in the dark and the light theme">
+
 **Cards** that drop down for a moment and never steal focus: charging, low battery, Bluetooth devices,
 Caps Lock and Num Lock, microphone and camera in use.
+
+<img src="docs/images/cards.png" width="100%" alt="Six cards hanging from the top of the screen: volume, charging, a Bluetooth headset connected, Caps Lock on, Claude 5-hour usage at 60%, and a Claude Code turn finished">
 
 **For developers** (all off by default)
 - Remaining usage of Claude, Codex and Antigravity as rings on the pill and on a Usage page, with cards when it
@@ -58,31 +64,31 @@ first run. See [Out of scope](ARCHITECTURE.md#out-of-scope) for what Notchee del
 
 ## Performance
 
-An island is on screen all day, so what it costs while you are not using it matters most. Both apps below were
-measured on the same laptop with their default settings, sitting idle:
+An island is on screen all day, so what it costs while you are not using it matters most. All three apps below
+were measured on the same laptop with their default settings, sitting idle:
 
 ```mermaid
 xychart-beta
     title "Idle CPU, % of one core (lower is better)"
-    x-axis ["Notchee", "Electron-based alternative"]
-    y-axis "CPU %" 0 --> 4
-    bar [0.3, 3.5]
+    x-axis ["Notchee", "WPF-based", "Electron-based"]
+    y-axis "CPU %" 0 --> 6
+    bar [0.3, 5.6, 3.5]
 ```
 
 ```mermaid
 xychart-beta
     title "Memory, private working set in MB (lower is better)"
-    x-axis ["Notchee", "Electron-based alternative"]
+    x-axis ["Notchee", "WPF-based", "Electron-based"]
     y-axis "MB" 0 --> 200
-    bar [32, 185]
+    bar [32, 50, 185]
 ```
 
-| Idle | Notchee | Electron-based alternative |
-|---|---|---|
-| CPU (% of one core) | **0.3** | 3.5 |
-| Memory, private working set | **32 MB** | 185 MB |
-| Memory, working set | **90 MB** | 583 MB |
-| Processes | **1** | 9 |
+| Idle | Notchee | WPF-based alternative | Electron-based alternative |
+|---|---|---|---|
+| CPU (% of one core) | **0.3** | 5.6 | 3.5 |
+| Memory, private working set | **32 MB** | 50 MB | 185 MB |
+| Memory, working set | **90 MB** | 142 MB | 583 MB |
+| Processes | **1** | 1 | 9 |
 
 Where Notchee's CPU goes:
 
@@ -98,10 +104,11 @@ Where Notchee's CPU goes:
 <summary>How this was measured</summary>
 
 - Laptop with an Intel Core i7-1185G7 (Iris Xe graphics), 32 GB RAM, Windows 11 (build 26300), one screen.
-- December 2026, Notchee built from `main` in release mode; the alternative is the current version from the
-  Microsoft Store.
-- Each app ran alone with its default settings, no media playing and the mouse away from it. After a one-minute
-  warm-up, three two-minute samples were taken and averaged.
+- December 2026, Notchee built from `main` in release mode; the Electron-based alternative is the current version
+  from the Microsoft Store, the WPF-based alternative the latest release from its GitHub page (portable build).
+- Each app ran with its default settings, no media playing and the mouse away from it. After a one-minute warm-up,
+  three two-minute samples were taken and averaged. The WPF-based alternative was sampled while Notchee was also
+  running; CPU and memory are counted per app, so the other app's work is not in its numbers.
 - CPU and memory include every process the app starts (helpers and browser-engine children). Open and close
   cost comes from the `--cycle` mode described in [CONTRIBUTING.md](CONTRIBUTING.md#measuring).
 
