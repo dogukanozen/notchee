@@ -120,7 +120,8 @@ pub fn remove(hwnd: HWND) {
 pub fn wants_menu(wparam: WPARAM, lparam: LPARAM) -> Option<(POINT, bool)> {
     let event = (lparam.0 & 0xFFFF) as u32;
     let keyboard = event == (NIN_SELECT | NINF_KEY);
-    let at = POINT { x: (wparam.0 & 0xFFFF) as i16 as i32, y: ((wparam.0 >> 16) & 0xFFFF) as i16 as i32 };
+    let (x, y) = notchee_win::window::signed_words(wparam.0);
+    let at = POINT { x, y };
     (event == WM_CONTEXTMENU || event == NIN_SELECT || keyboard).then_some((at, keyboard))
 }
 

@@ -1,7 +1,10 @@
 //! the mixer popup: one row per app with a sound session, whatever number of sessions it has.
 
+use std::ops::Range;
+use std::time::Duration;
+
 use crate::content::Rect;
-use crate::spring::SpringParams;
+use crate::spring::{SAMPLE_STEP, SpringParams};
 use crate::volume::Volume;
 
 pub const ROWS: usize = 6;
@@ -60,6 +63,17 @@ pub fn arrange(mut apps: Vec<AppVolume>, sources: &[(String, bool)], shown: &[Ap
 /// the first row shown after `steps` wheel notches (up is positive), kept so the last rows fill the view.
 pub fn scroll(first: usize, apps: usize, steps: i32) -> usize {
     first.saturating_add_signed(-steps as isize).min(apps.saturating_sub(ROWS))
+}
+
+/// the rows on show from `first`; a list that shrank under it shows what is left.
+pub fn rows(first: usize, apps: usize) -> Range<usize> {
+    first.min(apps)..first.saturating_add(ROWS).min(apps)
+}
+
+/// when the closing path `samples` has faded the popup out of sight, so its window can go before it settles.
+pub fn gone_after(samples: &[f32]) -> Duration {
+    let gone = samples.iter().position(|&v| v <= GONE).unwrap_or(samples.len());
+    Duration::from_secs_f32(gone as f32 * SAMPLE_STEP)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -235,5 +249,20 @@ mod tests {
         assert_eq!(top.top, track.top);
         assert!((bottom.bottom - track.bottom).abs() < 1e-3);
         assert!(track.left > l.row(0).bar.right, "right of the sliders");
+    }
+
+    #[test]
+    fn rows_stay_inside_the_list() {
+        assert_eq!(rows(0, 3), 0..3);
+        assert_eq!(rows(2, 20), 2..2 + ROWS);
+        assert_eq!(rows(9, 4), 4..4, "a list that shrank shows nothing past its end");
+        assert_eq!(rows(usize::MAX, 4), 4..4);
+    }
+
+    #[test]
+    fn closing_ends_once_out_of_sight() {
+        assert_eq!(gone_after(&[1.0, 0.5, GONE, 0.0]), Duration::from_secs_f32(2.0 * SAMPLE_STEP));
+        assert_eq!(gone_after(&[]), Duration::ZERO);
+        assert_eq!(gone_after(&[1.0, 0.5]), Duration::from_secs_f32(2.0 * SAMPLE_STEP), "a path cut short runs out");
     }
 }

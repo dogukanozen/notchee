@@ -314,8 +314,7 @@ pub fn arm(hwnd: HWND) {
     let s = state();
     for (id, deadline) in [(TIMER_COUNTDOWN, s.timer.deadline()), (TIMER_ALERT, s.alert.map(|a| a.0))] {
         if let Some(d) = deadline {
-            let ms = d.saturating_duration_since(Instant::now()).as_millis().clamp(1, u32::MAX as u128) as u32;
-            set_timer(hwnd, id, ms);
+            set_timer(hwnd, id, notchee_core::clock::ms_until(d, Instant::now()));
         }
     }
 }

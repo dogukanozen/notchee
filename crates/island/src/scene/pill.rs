@@ -205,23 +205,11 @@ impl PillPart {
 impl Scene {
     /// what could show right now; the plan keeps the parts the user put in the pill.
     fn pill_visible(&self) -> Vec<Part> {
-        let mut parts = Vec::new();
-        if self.pill.live.on() {
-            parts.extend([Part::Cover, Part::Bars]);
-        }
-        if self.capture.dot != Dot::Off {
-            parts.push(Part::Mic);
-        }
-        if !self.pill.timer.off() {
-            parts.push(Part::Timer);
-        }
         let (now, window) = (unix(), self.pill.settings.ai_window);
-        for r in &self.pill.rings {
-            if crate::features::usage::latest(r.tool).is_some_and(|u| u.shown(window, now).is_some()) {
-                parts.extend(Part::ALL.into_iter().filter(|p| p.tool() == Some(r.tool)));
-            }
-        }
-        parts
+        let tools: Vec<Tool> = (self.pill.rings.iter().map(|r| r.tool))
+            .filter(|&t| crate::features::usage::latest(t).is_some_and(|u| u.shown(window, now).is_some()))
+            .collect();
+        Part::showing(self.pill.live.on(), self.capture.dot != Dot::Off, !self.pill.timer.off(), &tools)
     }
 
     /// lays the pill out again after anything it shows changed; the same plan changes nothing.
@@ -495,9 +483,7 @@ impl Scene {
             return;
         }
         self.pill.pill_on = on;
-        let (from, to, d) = if on { (0.0, 1.0, PILL_FADE_IN) } else { (1.0, 0.0, PILL_FADE_OUT) };
-        let frames = ((d.as_secs_f32() / STEP) as usize).max(1);
-        let samples: Vec<f32> = (0..=frames).map(|k| from + (to - from) * k as f32 / frames as f32).collect();
+        let samples = if on { ramp(0.0, 1.0, PILL_FADE_IN) } else { ramp(1.0, 0.0, PILL_FADE_OUT) };
         let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(h!("Live"), &a));
         if let Err(e) = r {
             eprintln!("[Render] pill content animation failed: {e}");

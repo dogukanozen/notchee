@@ -1,6 +1,7 @@
 //! the island's window procedure: routed messages first, then the pointer and the shell's own messages.
 
 use notchee_core::settings::MouseButton;
+use notchee_win::window::point;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -46,10 +47,6 @@ pub fn create() -> Result<HWND> {
         crate::scene::theme::allow_glass(hwnd);
         Ok(hwnd)
     }
-}
-
-fn point(lparam: LPARAM) -> (i32, i32) {
-    ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32)
 }
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -108,7 +105,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             LRESULT(0)
         }
         WM_MOUSEWHEEL => {
-            let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let delta = notchee_win::window::signed_words(wparam.0).1;
             // wheel message coordinates are screen-relative.
             let (x, y) = point(lparam);
             let mut p = POINT { x, y };
@@ -121,7 +118,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         }
         WM_MOUSEHWHEEL => {
             if shell::pointer_inside() {
-                with_scene(|s| s.swipe(((wparam.0 >> 16) & 0xFFFF) as i16 as i32));
+                with_scene(|s| s.swipe(notchee_win::window::signed_words(wparam.0).1));
             }
             LRESULT(0)
         }

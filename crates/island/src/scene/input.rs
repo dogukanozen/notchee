@@ -154,12 +154,7 @@ impl Scene {
 
     pub(super) fn control(&self, b: Button) -> Option<usize> {
         let c = self.player.playing.as_ref()?.controls;
-        let enabled = match b {
-            Button::Prev => c.prev,
-            Button::Next => c.next,
-            Button::TogglePlay => c.play || c.pause,
-        };
-        enabled.then(|| self.content_layout().buttons.iter().position(|(x, _)| *x == b)).flatten()
+        c.allows(b).then(|| self.content_layout().buttons.iter().position(|(x, _)| *x == b)).flatten()
     }
 
     pub(super) fn update_buttons(&mut self) {

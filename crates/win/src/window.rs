@@ -14,6 +14,16 @@ pub fn post(hwnd: HWND, msg: u32, wparam: usize) {
     let _ = unsafe { wm::PostMessageW(Some(hwnd), msg, WPARAM(wparam), LPARAM(0)) };
 }
 
+/// the low and high words of a message parameter as signed numbers, e.g. a wheel delta in the high word.
+pub fn signed_words(value: usize) -> (i32, i32) {
+    ((value & 0xFFFF) as u16 as i16 as i32, ((value >> 16) & 0xFFFF) as u16 as i16 as i32)
+}
+
+/// the point a mouse message carries; it is negative on a display left of or above the main one.
+pub fn point(lparam: LPARAM) -> (i32, i32) {
+    signed_words(lparam.0 as usize)
+}
+
 /// arrives as `WM_TIMER`; setting a running id again restarts it.
 pub fn set_timer(hwnd: HWND, id: usize, ms: u32) {
     // SAFETY: without a callback the timer only posts WM_TIMER, and a closed window makes the call fail.
@@ -54,6 +64,20 @@ pub fn cursor() -> POINT {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn words_keep_their_sign() {
+        assert_eq!(signed_words(0x0014_000A), (10, 20));
+        assert_eq!(signed_words(0xFF88_0000), (0, -120), "a wheel notch toward the user");
+        assert_eq!(signed_words(0x7FFF_8000), (-32768, 32767));
+        assert_eq!(signed_words(usize::MAX), (-1, -1), "bits above the low 32 are ignored");
+    }
+
+    #[test]
+    fn points_left_of_the_main_display_are_negative() {
+        let packed = ((-40i16 as u16 as isize) << 16) | (-1920i16 as u16 as isize);
+        assert_eq!(point(LPARAM(packed)), (-1920, -40));
+    }
 
     #[test]
     #[should_panic(expected = "not a private message")]

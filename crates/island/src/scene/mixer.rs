@@ -5,6 +5,7 @@
 use std::sync::Once;
 
 use notchee_core::mixer::{self as mix, PopupLayout, ROWS};
+use notchee_win::window::point;
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -98,10 +99,6 @@ impl MixerPart {
     }
 }
 
-fn point(lparam: LPARAM) -> (i32, i32) {
-    ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32)
-}
-
 impl Scene {
     pub(super) fn toggle_mixer(&mut self) {
         if self.mixer.popup.as_ref().is_some_and(|p| !p.closing) {
@@ -130,9 +127,8 @@ impl Scene {
                 let _ = SetForegroundWindow(p.previous);
             }
         }
-        let gone = samples.iter().position(|&v| v <= mix::GONE).unwrap_or(samples.len());
-        let took = (gone as f32 * STEP * 1000.0) as u32;
-        notchee_win::window::set_timer(p.hwnd, TIMER_CLOSE, took.max(1));
+        let took = notchee_core::clock::timer_ms(mix::gone_after(&samples));
+        notchee_win::window::set_timer(p.hwnd, TIMER_CLOSE, took);
         self.mixer.dragging = None;
         self.lit_mixer(false);
         self.arm(TIMER_MIXER, None, Instant::now());
@@ -183,7 +179,7 @@ impl Scene {
 
     fn rows(&self) -> &[AppVolume] {
         let apps = &self.mixer.apps;
-        &apps[self.mixer.first.min(apps.len())..(self.mixer.first + ROWS).min(apps.len())]
+        &apps[mix::rows(self.mixer.first, apps.len())]
     }
 
     fn row(&self, i: usize) -> Option<&AppVolume> {

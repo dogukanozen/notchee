@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::content::Button;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     Playing,
@@ -15,6 +17,17 @@ pub struct Controls {
     pub next: bool,
     pub prev: bool,
     pub seek: bool,
+}
+
+impl Controls {
+    /// whether the app playing takes `button` now; play and pause share one button.
+    pub fn allows(&self, button: Button) -> bool {
+        match button {
+            Button::Prev => self.prev,
+            Button::Next => self.next,
+            Button::TogglePlay => self.play || self.pause,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -797,5 +810,15 @@ mod tests {
         assert!(b.update(Some(&other), false, t + Duration::from_secs(1)), "another source playing");
         assert_eq!(b.deadline(), Some(t + Duration::from_secs(1) + BANNER_HOLD));
         assert!(b.clear() && !b.on() && !b.clear());
+    }
+
+    #[test]
+    fn toggle_works_while_either_play_or_pause_does() {
+        let only_pause = Controls { pause: true, ..Controls::default() };
+        assert!(only_pause.allows(Button::TogglePlay));
+        assert!(!only_pause.allows(Button::Next) && !only_pause.allows(Button::Prev));
+        assert!(!Controls::default().allows(Button::TogglePlay));
+        let skip = Controls { next: true, prev: true, ..Controls::default() };
+        assert!(skip.allows(Button::Next) && skip.allows(Button::Prev) && !skip.allows(Button::TogglePlay));
     }
 }

@@ -70,11 +70,35 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo check --workspace --release --locked
+$env:RUSTDOCFLAGS = '-D warnings'; cargo doc --workspace --no-deps --all-features --locked
 node crates/settings/scripts/ui.test.cjs
 npx --yes prettier@3 --check crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs
 ```
 
-A separate `deny` job also runs `cargo deny check` (see `deny.toml`) to verify dependencies, licenses and advisories.
+Other jobs in the same workflow:
+
+- `deny` runs `cargo deny check` (see `deny.toml`) to verify dependencies, licenses and advisories.
+- `check (arm64)` runs the tests and the release check on Windows on Arm.
+- `msrv` checks the workspace with the oldest Rust it supports, the `rust-version` in `Cargo.toml`. Raise both
+  together.
+- `coverage` measures line coverage with `cargo-llvm-cov` and shows it in the run's summary. It is a report, not a
+  gate: aim the next test at what it shows untested.
+- `lint` checks the workflows with `actionlint` and `zizmor`, and unused dependencies with `cargo-machete`.
+
+`--all-features` includes the `dev` feature, so `cargo test` also draws the island's snapshot sheets and checks that
+each one has something on it. CI keeps the sheets as the run's `snapshot` artifact; look at them when your change
+touches drawing.
+
+A weekly `scheduled` workflow runs clippy and the tests on the stable and beta toolchains, the tests against the
+newest compatible dependencies, and the advisory check, so breakage that needs no pull request shows up early.
+
+### Writing tests
+
+- Logic goes into `core` with unit tests next to it. Code in `island` that only decides something (a mode, a size,
+  a delay) is moved to `core` and tested there; `island` keeps the Windows calls.
+- A rule that must hold for any input (no panic on a broken file, a path that always ends on its target) is a
+  property test in `crates/core/tests/properties.rs`. A failing case is shrunk and printed; add it as a unit test
+  when you fix it.
 
 While working, run only what you touched, for example `cargo test -p notchee-core` or `cargo check -p notchee`,
 and run the full set once before you push.
@@ -102,6 +126,18 @@ Performance and platform behavior are measured, not assumed:
   - `icon.ps1` renders `icons/*.svg` into `icon.ico` after an icon change.
 
 If your change touches drawing, animation or idle behavior, include before and after numbers in the pull request.
+
+### Releases
+
+Pushing a `v*` tag that matches the workspace version runs `.github/workflows/release.yml`: it tests and builds
+both architectures, and leaves a draft release with the archives, `SHA256SUMS`, `THIRD_PARTY_NOTICES.md` and a
+CycloneDX bill of materials. The archives get a build provenance attestation, which anyone can check:
+
+```powershell
+gh attestation verify notchee-v0.1.0-windows-x64.zip --repo dogukanozen/notchee
+```
+
+A maintainer reviews the draft and publishes it; published releases cannot be changed.
 
 ## Code style
 

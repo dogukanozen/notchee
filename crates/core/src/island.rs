@@ -1,13 +1,49 @@
 use std::time::{Duration, Instant};
 
 use crate::settings::Shape;
-use crate::spring::{Spring, SpringParams};
+use crate::spring::{SAMPLE_STEP, Spring, SpringParams};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Collapsed,
     Expanded,
     Hud,
+}
+
+impl Mode {
+    /// what the island shows: hiding wins, then anything that wants it open, then a queued gauge or card.
+    pub fn target(hidden: bool, wants_open: bool, notice: bool) -> Self {
+        if hidden {
+            Mode::Collapsed
+        } else if wants_open {
+            Mode::Expanded
+        } else if notice {
+            Mode::Hud
+        } else {
+            Mode::Collapsed
+        }
+    }
+}
+
+/// samples a copy of `start` every `SAMPLE_STEP` until it settles: one path per channel, all the same length,
+/// each starting at the current value.
+fn paths<T: Clone, const N: usize>(
+    start: &T,
+    animating: impl Fn(&T) -> bool,
+    step: impl Fn(&mut T),
+    values: impl Fn(&T) -> [f32; N],
+) -> [Vec<f32>; N] {
+    let mut sim = start.clone();
+    let mut out: [Vec<f32>; N] = std::array::from_fn(|_| Vec::new());
+    loop {
+        for (path, value) in out.iter_mut().zip(values(&sim)) {
+            path.push(value);
+        }
+        if !animating(&sim) {
+            return out;
+        }
+        step(&mut sim);
+    }
 }
 
 /// all sizes are in DIPs; the platform layer scales them by DPI.
@@ -71,6 +107,19 @@ impl Metrics {
 
     pub fn canvas_size(&self) -> (f32, f32) {
         (self.expanded.0 + 2.0 * self.margin, self.top + self.expanded.1 + self.margin)
+    }
+
+    /// the window pixels that take the mouse in `mode` at `scale`, as left, top, right and bottom; `rest` is the
+    /// closed body's size. a margin around the body keeps its edge easy to reach, wider while it is closed.
+    pub fn hot_rect(&self, mode: Mode, rest: (f32, f32), scale: f32) -> (i32, i32, i32, i32) {
+        let (cw, _) = self.canvas_size();
+        let (w, h, pad_x, pad_y) = match mode {
+            Mode::Collapsed => (rest.0, rest.1, 16.0, 5.0),
+            Mode::Expanded => (self.expanded.0, self.expanded.1, self.ear, 0.0),
+            Mode::Hud => (self.hud.0, self.hud.1, self.ear, 0.0),
+        };
+        let px = |v: f32| (v * scale).round().max(0.0) as i32;
+        (px((cw - w) * 0.5 - pad_x), 0, px((cw + w) * 0.5 + pad_x), px(self.top + h + pad_y))
     }
 
     /// `pill` is the closed pill's width while it shows something; the lock wins.
@@ -175,6 +224,11 @@ impl Island {
         [("Width", &self.width), ("Height", &self.height), ("Radius", &self.radius)]
     }
 
+    /// the keyframes to play for each of `channels`, in the same order.
+    pub fn paths(&self) -> [Vec<f32>; 3] {
+        paths(self, Self::is_animating, |i| i.step(SAMPLE_STEP), |i| i.channels().map(|(_, s)| s.value))
+    }
+
     /// width and height in DIPs, never below one.
     pub fn size(&self) -> (f32, f32) {
         (self.width.value.max(1.0), self.height.value.max(1.0))
@@ -253,6 +307,11 @@ impl Presence {
     /// names match the compositor property set.
     pub fn channels(&self) -> [(&'static str, &Spring); 2] {
         [("Squeeze", &self.squeeze), ("Lift", &self.lift)]
+    }
+
+    /// the keyframes to play for each of `channels`, in the same order.
+    pub fn paths(&self) -> [Vec<f32>; 2] {
+        paths(self, Self::is_animating, |p| p.step(SAMPLE_STEP), |p| p.channels().map(|(_, s)| s.value))
     }
 }
 
@@ -463,5 +522,71 @@ mod tests {
             assert!(frames < 600);
         }
         assert_eq!(i.size(), Metrics::default().expanded);
+    }
+
+    #[test]
+    fn hiding_wins_then_open_then_notice() {
+        for wants_open in [false, true] {
+            for notice in [false, true] {
+                assert_eq!(Mode::target(true, wants_open, notice), Mode::Collapsed);
+            }
+        }
+        assert_eq!(Mode::target(false, true, true), Mode::Expanded);
+        assert_eq!(Mode::target(false, false, true), Mode::Hud);
+        assert_eq!(Mode::target(false, false, false), Mode::Collapsed);
+    }
+
+    #[test]
+    fn paths_start_here_end_on_target_and_share_a_length() {
+        let m = Metrics::default();
+        let mut i = Island::new(m);
+        assert!(i.paths().iter().all(|p| p.len() == 1), "a settled island plays a single frame");
+        i.set_mode(Mode::Expanded);
+        let [w, h, r] = i.paths();
+        assert!(w.len() > 2 && w.len() == h.len() && h.len() == r.len());
+        assert_eq!((w[0], h[0], r[0]), (m.collapsed.0, m.collapsed.1, m.collapsed_radius));
+        assert_eq!((*w.last().unwrap(), *h.last().unwrap()), m.expanded);
+        assert_eq!(*r.last().unwrap(), m.expanded_radius);
+        assert!(i.is_animating(), "sampling works on a copy");
+    }
+
+    #[test]
+    fn presence_paths_end_out_of_sight() {
+        let mut p = Presence::new(false);
+        p.set_hidden(true);
+        let [squeeze, lift] = p.paths();
+        assert_eq!(squeeze.len(), lift.len());
+        assert_eq!((squeeze[0], lift[0]), (0.0, 0.0));
+        assert_eq!((*squeeze.last().unwrap(), *lift.last().unwrap()), (1.0, 1.0));
+    }
+
+    #[test]
+    fn hot_area_is_centered_starts_at_the_top_and_scales() {
+        for shape in [Shape::Notch, Shape::Island] {
+            let m = Metrics::for_shape(shape);
+            let (cw, _) = m.canvas_size();
+            for mode in [Mode::Collapsed, Mode::Expanded, Mode::Hud] {
+                let (l, t, r, b) = m.hot_rect(mode, m.collapsed, 1.0);
+                assert_eq!(t, 0, "{mode:?}: pushing to the screen edge must count");
+                assert!((l + r - cw.round() as i32).abs() <= 1, "{mode:?}: centered on the canvas");
+                assert!(l >= 0 && r > l && b > 0);
+                let (l2, _, r2, b2) = m.hot_rect(mode, m.collapsed, 2.0);
+                assert!((l2 - 2 * l).abs() <= 1 && (r2 - 2 * r).abs() <= 1 && (b2 - 2 * b).abs() <= 1);
+            }
+        }
+    }
+
+    #[test]
+    fn hot_area_covers_the_body_in_every_mode() {
+        let m = Metrics::default();
+        let (cw, _) = m.canvas_size();
+        let body = |(w, h): (f32, f32)| ((cw - w) * 0.5, (cw + w) * 0.5, m.top + h);
+        for (mode, size) in [(Mode::Collapsed, m.collapsed), (Mode::Expanded, m.expanded), (Mode::Hud, m.hud)] {
+            let (l, _, r, b) = m.hot_rect(mode, m.collapsed, 1.0);
+            let (bl, br, bb) = body(size);
+            assert!(l as f32 <= bl && r as f32 >= br && b as f32 >= bb, "{mode:?}");
+        }
+        let closed = m.hot_rect(Mode::Collapsed, m.live, 1.0);
+        assert!(closed.2 - closed.0 > m.live.0 as i32, "a wider pill widens its hot area");
     }
 }

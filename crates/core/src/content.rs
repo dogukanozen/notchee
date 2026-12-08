@@ -367,6 +367,18 @@ impl Part {
         }
     }
 
+    /// what could show in the pill right now, in `ALL` order: the cover and bars while music plays, the mic while
+    /// something records, the timer while it runs and the rings of `tools`, the AI tools whose usage is on show.
+    pub fn showing(live: bool, mic: bool, timer: bool, tools: &[Tool]) -> Vec<Part> {
+        let on = |part: Part| match part {
+            Part::Cover | Part::Bars => live,
+            Part::Mic => mic,
+            Part::Timer => timer,
+            Part::Claude | Part::Codex | Part::Antigravity => part.tool().is_some_and(|t| tools.contains(&t)),
+        };
+        Self::ALL.into_iter().filter(|&part| on(part)).collect()
+    }
+
     /// the cover's side; rings are as big so the pill reads as one row.
     pub fn item(m: &Metrics) -> f32 {
         m.live.1 - 8.0
@@ -965,5 +977,16 @@ mod tests {
         for (i, r) in l.shortcuts().iter().enumerate() {
             assert_eq!(l.hit(r.left + 1.0, r.top + 1.0), Some(Hit::Shortcut(i)));
         }
+    }
+
+    #[test]
+    fn pill_shows_what_is_happening_in_a_fixed_order() {
+        assert!(Part::showing(false, false, false, &[]).is_empty());
+        assert_eq!(Part::showing(true, false, false, &[]), [Part::Cover, Part::Bars]);
+        assert_eq!(
+            Part::showing(true, true, true, &[Tool::Antigravity, Tool::Claude]),
+            [Part::Cover, Part::Bars, Part::Mic, Part::Timer, Part::Claude, Part::Antigravity]
+        );
+        assert_eq!(Part::showing(false, false, true, &[Tool::Codex]), [Part::Timer, Part::Codex]);
     }
 }

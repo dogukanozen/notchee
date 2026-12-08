@@ -17,6 +17,9 @@ dev = []
 [build-dependencies]
 embed-resource.workspace = true
 
+[dev-dependencies]
+png.workspace = true
+
 [dependencies]
 notchee-core.workspace = true
 notchee-win.workspace = true
@@ -84,3 +87,7 @@ windows = { workspace = true, features = [
 windows-collections.workspace = true
 windows-core.workspace = true
 windows-numerics.workspace = true
+
+[package.metadata.cargo-machete]
+# `#[implement]` expands to `::windows_core` paths, which need the crate as a direct dependency.
+ignored = ["windows-core"]

@@ -295,8 +295,8 @@ impl Menu {
     }
 
     fn hit(&self, lparam: LPARAM) -> Option<usize> {
-        let (x, y) = ((lparam.0 & 0xFFFF) as i16 as f32, ((lparam.0 >> 16) & 0xFFFF) as i16 as f32);
-        self.layout.hit(x / self.scale, y / self.scale)
+        let (x, y) = notchee_win::window::point(lparam);
+        self.layout.hit(x as f32 / self.scale, y as f32 / self.scale)
     }
 
     fn close(&mut self, chosen: Option<usize>, restore: bool) {
@@ -307,7 +307,7 @@ impl Menu {
         let took = self.animate("Open", 0.0, menu::CLOSE_SPRING);
         // SAFETY: releasing capture has no preconditions.
         let _ = unsafe { ReleaseCapture() };
-        set_timer(self.hwnd, TIMER_CLOSE, (took.as_millis() as u32).max(1));
+        set_timer(self.hwnd, TIMER_CLOSE, notchee_core::clock::timer_ms(took));
         if restore && foreground() == self.hwnd && !self.previous.is_invalid() {
             // SAFETY: a previous window that has closed makes SetForegroundWindow fail harmlessly.
             let _ = unsafe { SetForegroundWindow(self.previous) };
@@ -323,7 +323,7 @@ impl Menu {
         }
         match msg {
             WM_MOUSEMOVE => {
-                let at = ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32);
+                let at = notchee_win::window::point(lparam);
                 // a stationary mouse shouldn't take back the highlight the keyboard moved.
                 if self.last_mouse == Some(at) {
                     return Some(LRESULT(0));

@@ -1,5 +1,6 @@
 //! the shell notification is only a trigger; it doesn't name the monitor and can misreport the desktop.
 
+use notchee_core::foreground::{Bounds, Front};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -114,29 +115,18 @@ fn foreground_on(mon: HMONITOR) -> (bool, bool) {
         let mut class = [0u16; 64];
         let n = GetClassNameW(fg, &mut class) as usize;
         let class = String::from_utf16_lossy(&class[..n]);
-        let shell = matches!(
-            class.as_ref(),
-            "Progman"
-                | "WorkerW"
-                | "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "XamlExplorerHostIslandWindow"
-                | "XamlExplorerHostIslandWindow_WASDK"
-        );
+        let bounds = |r: RECT| Bounds { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         let mut r = RECT::default();
-        let here = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == mon;
-        let covers = here
-            && !zoomed
-            && GetMonitorInfoW(mon, &mut info).as_bool()
-            && GetWindowRect(fg, &mut r).is_ok()
-            && r.left <= info.rcMonitor.left
-            && r.top <= info.rcMonitor.top
-            && r.right >= info.rcMonitor.right
-            && r.bottom >= info.rcMonitor.bottom;
-        let fullscreen = covers && !shell;
-        let maximized = zoomed && here && !shell;
-        (fullscreen, maximized)
+        let front = Front {
+            class: &class,
+            here: MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == mon,
+            zoomed,
+            window: GetWindowRect(fg, &mut r).is_ok().then(|| bounds(r)),
+            screen: GetMonitorInfoW(mon, &mut info).as_bool().then(|| bounds(info.rcMonitor)),
+        };
+        let state = front.state();
+        (state.fullscreen, state.maximized)
     }
 }
 

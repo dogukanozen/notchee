@@ -60,8 +60,13 @@ State and decisions, all unit-tested:
 - Motion: `spring.rs` describes movement (target + spring parameters) and samples it into keyframes.
 - Media source picking and timeline (`media.rs`), audio, brightness, notices (cards), shelf, clipboard, usage
   parsing, wheel and touchpad accumulation (`wheel.rs`).
+- Shell decisions: which mode the island shows, how it is concealed (`conceal.rs`), whether the window in front
+  is fullscreen or maximized (`foreground.rs`), and deadlines turned into timer delays (`clock.rs`).
 - `settings/`: one file per TOML table. Each carries its struct, its commented default text and its tests.
 - `i18n.rs`: catalog loading, plurals, the `t!` macro and guard tests over the whole source tree.
+- `tests/properties.rs`: property tests ([proptest](https://docs.rs/proptest)) for rules that must hold for any
+  input: springs settle on their target, saving over any settings file reads back what was saved, Notchee's
+  Claude Code hooks come and go leaving the user's own entries alone, and outside input never panics.
 
 ### `win`
 
@@ -81,6 +86,7 @@ Three folders; `main.rs` only declares them.
   one file per region), theme, menu, and the measurement modes.
 
 `examples/` holds probes: small programs that measure how a Windows API really behaves before code depends on it.
+`tests/snapshot.rs` (with the `dev` feature) runs `--snapshot` on the built island and checks every sheet is drawn.
 
 ### `settings`
 

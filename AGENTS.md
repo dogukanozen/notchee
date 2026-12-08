@@ -25,6 +25,7 @@ HTML/CSS/JS in `ui/`. UI text lives in `locales/<tag>/<area>.json`.
   - `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`
   - `cargo test --workspace --all-features --locked`
   - `cargo check --workspace --release --locked`
+  - `cargo doc --workspace --no-deps --all-features --locked` with `RUSTDOCFLAGS=-D warnings`
   - `node crates/settings/scripts/ui.test.cjs`
   - `npx --yes prettier@3 --check crates/settings/ui/*.js crates/settings/ui/pages/*.js crates/settings/ui/style.css crates/settings/scripts/ui.test.cjs`
   - `cargo deny check` (when `cargo-deny` is installed)
@@ -32,6 +33,8 @@ HTML/CSS/JS in `ui/`. UI text lives in `locales/<tag>/<area>.json`.
 - Do not build with `--release` unless measuring. If a build fails because `notchee.exe` is locked, the island is
   running; ask the user before stopping it.
 - Never assume a clippy warning or test failure was already there; `main` is kept clean.
+- `--all-features` turns on `dev`, so the test run includes `crates/island/tests/snapshot.rs`, which starts the
+  island exe in snapshot mode. Rules that must hold for any input go in `crates/core/tests/properties.rs`.
 
 ## Hard rules
 

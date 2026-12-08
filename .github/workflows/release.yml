@@ -1,0 +1,106 @@
+name: release
+
+# a `v*` tag builds both architectures and leaves a draft release with the archives, their checksums, the
+# third-party notices and a bill of materials; build provenance is attested. A person reviews the draft and
+# publishes it, after which immutable releases keep it as it is.
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # no build cache here: a release is built from scratch so nothing a pull request wrote can reach it.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Check the tag names the version
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[] | select(.name == "notchee") | .version')
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::The tag $TAG does not match the workspace version $version in Cargo.toml."
+            exit 1
+          fi
+      - run: cargo test --workspace --all-features --locked
+      - run: cargo build --release --locked -p notchee -p notchee-settings
+      - name: Package
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          $name = "notchee-$env:TAG-windows-$env:ARCH"
+          New-Item -ItemType Directory -Force "dist/$name" | Out-Null
+          Copy-Item target/release/notchee.exe, target/release/notchee-settings.exe, LICENSE, README.md "dist/$name"
+          Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip"
+          Remove-Item -Recurse "dist/$name"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: draft release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the draft release
+      id-token: write # sign the provenance attestation
+      attestations: write # store it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - run: cargo install cargo-about --version 0.9.3 --locked --features cli
+      - run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      - name: Notices and bill of materials
+        run: |
+          cargo about generate --locked about.hbs -o dist/THIRD_PARTY_NOTICES.md
+          cargo cyclonedx --format json --all-features --target x86_64-pc-windows-msvc
+          mv crates/island/notchee.cdx.json crates/settings/notchee-settings.cdx.json dist/
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --draft --verify-tag --generate-notes --title "Notchee $TAG" dist/*

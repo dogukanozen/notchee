@@ -1,6 +1,6 @@
 //! SwiftUI-style spring; velocity carries over when the target changes mid-flight.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const MAX_SUBSTEP: f32 = 1.0 / 1000.0;
 const MAX_FRAME_DT: f32 = 1.0 / 20.0;
@@ -102,6 +102,17 @@ impl Spring {
 /// interval of the keyframes a platform plays for a spring.
 pub const SAMPLE_STEP: f32 = 1.0 / 120.0;
 
+/// how long a path of `samples` keyframes plays; a single sample still lasts one step.
+pub fn path_duration(samples: usize) -> Duration {
+    Duration::from_secs_f32((samples.max(2) - 1) as f32 * SAMPLE_STEP)
+}
+
+/// a straight path from `from` to `to` over `duration`, sampled every `SAMPLE_STEP`, both ends included.
+pub fn ramp(from: f32, to: f32, duration: Duration) -> Vec<f32> {
+    let frames = ((duration.as_secs_f32() / SAMPLE_STEP) as usize).max(1);
+    (0..=frames).map(|k| from + (to - from) * k as f32 / frames as f32).collect()
+}
+
 /// a spring whose animation plays elsewhere, e.g. in the compositor; it is brought up to date only when touched.
 #[derive(Clone, Copy, Debug)]
 pub struct Motion {
@@ -143,7 +154,6 @@ impl Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     fn run(s: &mut Spring, seconds: f32) -> (f32, u32) {
         let mut peak = s.value;
@@ -206,6 +216,27 @@ mod tests {
         let later = m.steer(0.0, p, t0 + Duration::from_secs_f32(SAMPLE_STEP * 10.0));
         assert!((later[0] - path[10]).abs() < 1e-4, "{} vs {}", later[0], path[10]);
         assert!(m.spring.velocity > 0.0, "reversing keeps the velocity");
+    }
+
+    #[test]
+    fn ramp_runs_end_to_end_in_even_steps() {
+        let r = ramp(1.0, 0.0, Duration::from_millis(120));
+        assert_eq!(r.len(), 15, "0.12 s is 14 whole steps plus the start");
+        assert_eq!((r[0], *r.last().unwrap()), (1.0, 0.0));
+        let gaps: Vec<f32> = r.windows(2).map(|w| w[0] - w[1]).collect();
+        assert!(gaps.iter().all(|g| (g - gaps[0]).abs() < 1e-6));
+    }
+
+    #[test]
+    fn ramp_shorter_than_a_step_still_moves() {
+        assert_eq!(ramp(0.0, 1.0, Duration::ZERO), vec![0.0, 1.0]);
+    }
+
+    #[test]
+    fn path_duration_counts_gaps_not_samples() {
+        assert_eq!(path_duration(0), path_duration(2));
+        assert_eq!(path_duration(1), path_duration(2));
+        assert!((path_duration(121).as_secs_f32() - 1.0).abs() < 1e-4);
     }
 
     #[test]

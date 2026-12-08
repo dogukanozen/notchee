@@ -52,7 +52,7 @@ use notchee_core::meter::{BAR_GAP, BAR_MIN, BAR_WIDTH, BARS, Live};
 use notchee_core::mixer::AppVolume;
 use notchee_core::notice::{Notice, Notices};
 use notchee_core::settings::{NoticeSettings, Settings};
-use notchee_core::spring::{Motion, SAMPLE_STEP, Spring, SpringParams};
+use notchee_core::spring::{Motion, SAMPLE_STEP, Spring, SpringParams, path_duration, ramp};
 use notchee_core::theme::{Backdrop, Color};
 use notchee_core::tools::{ClockPart, Hit as ToolHit, PAGE_SPRING, Page, Pages, ToolLayout};
 use notchee_core::volume::Volume;
@@ -110,6 +110,7 @@ const BAR_EXPR: [&str; BARS] = ["p.Bars.X", "p.Bars.Y", "p.Bars.Z", "p.Bars.W", 
 const BAR_REST: Duration = Duration::from_millis(160);
 const PILL_FADE_IN: Duration = Duration::from_millis(180);
 const PILL_FADE_OUT: Duration = Duration::from_millis(100);
+const HUD_FADE: Duration = Duration::from_millis(120);
 
 const STEP: f32 = SAMPLE_STEP;
 const BACKDROP_FADE: Duration = Duration::from_millis(220);
@@ -608,21 +609,14 @@ impl Scene {
             return;
         }
         self.island.presence.set_hidden(!show);
-        let values = |p: &Presence| p.channels().map(|(_, s)| s.value);
-        let mut sim = self.island.presence;
-        let mut samples = vec![values(&sim)];
-        while sim.is_animating() {
-            sim.step(STEP);
-            samples.push(values(&sim));
-        }
-        for (i, (name, _)) in self.island.presence.channels().into_iter().enumerate() {
-            let channel: Vec<f32> = samples.iter().map(|v| v[i]).collect();
-            let r = self.keyframes(&channel).and_then(|a| self.props.StartAnimation(&HSTRING::from(name), &a));
+        let paths = self.island.presence.paths();
+        for ((name, _), path) in self.island.presence.channels().into_iter().zip(&paths) {
+            let r = self.keyframes(path).and_then(|a| self.props.StartAnimation(&HSTRING::from(name), &a));
             if let Err(e) = r {
                 eprintln!("[Render] {name} animation failed: {e}");
             }
         }
-        let duration = Duration::from_secs_f32((samples.len().max(2) - 1) as f32 * STEP);
+        let duration = path_duration(paths[0].len());
         self.arm(TIMER_PRESENCE, (!show).then_some(now + duration), now);
         self.update_mode(now);
         self.sync_meter();

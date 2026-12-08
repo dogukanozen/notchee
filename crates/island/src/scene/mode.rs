@@ -43,10 +43,7 @@ impl Scene {
 
     pub(super) fn arm(&self, id: usize, deadline: Option<Instant>, now: Instant) {
         match deadline {
-            Some(d) => {
-                let ms = d.saturating_duration_since(now).as_millis().max(1) as u32;
-                notchee_win::window::set_timer(self.hwnd, id, ms);
-            }
+            Some(d) => notchee_win::window::set_timer(self.hwnd, id, notchee_core::clock::ms_until(d, now)),
             None => notchee_win::window::kill_timer(self.hwnd, id),
         }
     }
@@ -57,15 +54,7 @@ impl Scene {
         if self.island.presence.hidden() || self.island.locked {
             self.close_mixer();
         }
-        let want = if self.island.presence.hidden() {
-            Mode::Collapsed
-        } else if self.wants_open() {
-            Mode::Expanded
-        } else if self.hud.notices.visible() {
-            Mode::Hud
-        } else {
-            Mode::Collapsed
-        };
+        let want = Mode::target(self.island.presence.hidden(), self.wants_open(), self.hud.notices.visible());
         // shelf sources are checked on open; nothing is watched while idle.
         if want == Mode::Expanded && want != self.island.mirror.mode() && crate::features::tools::check_shelf() {
             self.redraw_tools();
@@ -164,21 +153,14 @@ impl Scene {
         }
         self.hud_fade(mode)?;
 
-        let values = |i: &Island| i.channels().map(|(_, s)| s.value);
-        let mut sim = self.island.mirror.clone();
-        let mut samples = vec![values(&sim)];
-        while sim.is_animating() {
-            sim.step(STEP);
-            samples.push(values(&sim));
-        }
-        let duration = (samples.len().max(2) - 1) as f32 * STEP;
-        for (i, (name, _)) in self.island.mirror.channels().into_iter().enumerate() {
-            let channel: Vec<f32> = samples.iter().map(|v| v[i]).collect();
-            self.props.StartAnimation(&HSTRING::from(name), &self.keyframes(&channel)?)?;
+        let paths = self.island.mirror.paths();
+        let duration = path_duration(paths[0].len());
+        for ((name, _), path) in self.island.mirror.channels().into_iter().zip(&paths) {
+            self.props.StartAnimation(&HSTRING::from(name), &self.keyframes(path)?)?;
         }
         post_region(self.hwnd, &self.island.mirror.metrics, self.layout, mode, true);
         self.island.measure = Some(Measure { mode, started: now, cpu_ms: process_cpu_ms() });
-        notchee_win::window::set_timer(self.hwnd, TIMER_SETTLE, ((duration * 1000.0).ceil() as u32).max(1));
+        notchee_win::window::set_timer(self.hwnd, TIMER_SETTLE, notchee_core::clock::timer_ms(duration));
         self.update_pill();
         self.sync_meter();
         Ok(())
@@ -196,9 +178,7 @@ impl Scene {
                 self.hud.hud_on = true;
             }
             _ if fade && self.hud.hud_on => {
-                let frames = (0.12 / STEP) as usize;
-                let samples: Vec<f32> = (0..=frames).map(|k| 1.0 - k as f32 / frames as f32).collect();
-                self.props.StartAnimation(h!("HudOn"), &self.keyframes(&samples)?)?;
+                self.props.StartAnimation(h!("HudOn"), &self.keyframes(&ramp(1.0, 0.0, HUD_FADE))?)?;
                 self.hud.hud_on = false;
             }
             _ => {}

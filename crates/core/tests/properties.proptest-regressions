@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc ed257aa2f05c7b361414fb6ea37a6ec8ceb0b90f11c959e76e7922cfff0c29e2 # shrinks to user = {"hooks": Object {"Notification": Array [Object {"hooks": Array [Object {"type": String("command"), "command": String("a")}]}]}}, newline = false
+cc 95d6ecc662882650cf251dc0661623befd95f34630f2e8c2039f31d18fa3b200 # shrinks to (from, to, epsilon, params) = (0.038504306, 0.039007854, 0.001, SpringParams { response: 0.05, damping_fraction: 0.3 })

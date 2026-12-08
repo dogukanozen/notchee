@@ -36,6 +36,11 @@ pub fn record() -> Result<Option<String>, String> {
     if let Some(mut c) = CHILD.lock().unwrap().take() {
         let _ = c.wait();
     }
+    answer(&line)
+}
+
+/// the child's one line: `set <hotkey>`, `clear`, or anything else for cancel, including nothing at all.
+fn answer(line: &str) -> Result<Option<String>, String> {
     match line.trim().split_once(' ').unwrap_or((line.trim(), "")) {
         ("set", h) => Ok(Some(h.to_string())),
         ("clear", _) => Ok(None),
@@ -66,6 +71,7 @@ pub fn run_child() {
     println!("{line}");
 }
 
+#[derive(Debug, PartialEq)]
 enum Recorded {
     Set(Hotkey),
     Clear,
@@ -78,6 +84,35 @@ struct State {
     shift: bool,
     win: bool,
     result: Option<Recorded>,
+}
+
+impl State {
+    /// the first key pressed decides; modifiers are only remembered. a key without a modifier is ignored, so a
+    /// shortcut can't take over plain typing.
+    fn key(&mut self, vk: VIRTUAL_KEY, down: bool) {
+        match vk {
+            VK_LCONTROL | VK_RCONTROL | VK_CONTROL => self.ctrl = down,
+            VK_LMENU | VK_RMENU | VK_MENU => self.alt = down,
+            VK_LSHIFT | VK_RSHIFT | VK_SHIFT => self.shift = down,
+            VK_LWIN | VK_RWIN => self.win = down,
+            _ if down && self.result.is_none() => {
+                let any = self.ctrl || self.alt || self.shift || self.win;
+                self.result = match vk {
+                    VK_ESCAPE => Some(Recorded::Cancel),
+                    VK_BACK | VK_DELETE => Some(Recorded::Clear),
+                    _ => key(vk.0).filter(|_| any).map(|key| {
+                        Recorded::Set(Hotkey { ctrl: self.ctrl, alt: self.alt, shift: self.shift, win: self.win, key })
+                    }),
+                };
+            }
+            _ => {}
+        }
+    }
+
+    /// done once decided and every modifier is up, so releasing them doesn't reach the window below.
+    fn done(&self) -> bool {
+        self.result.is_some() && !(self.ctrl || self.alt || self.shift || self.win)
+    }
 }
 
 static STATE: Mutex<State> = Mutex::new(State { ctrl: false, alt: false, shift: false, win: false, result: None });
@@ -114,24 +149,8 @@ unsafe extern "system" fn on_key(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     let vk = VIRTUAL_KEY(unsafe { (*(l.0 as *const KBDLLHOOKSTRUCT)).vkCode } as u16);
     let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
     let mut s = STATE.lock().unwrap();
-    match vk {
-        VK_LCONTROL | VK_RCONTROL | VK_CONTROL => s.ctrl = down,
-        VK_LMENU | VK_RMENU | VK_MENU => s.alt = down,
-        VK_LSHIFT | VK_RSHIFT | VK_SHIFT => s.shift = down,
-        VK_LWIN | VK_RWIN => s.win = down,
-        _ if down && s.result.is_none() => {
-            let any = s.ctrl || s.alt || s.shift || s.win;
-            s.result = match vk {
-                VK_ESCAPE => Some(Recorded::Cancel),
-                VK_BACK | VK_DELETE => Some(Recorded::Clear),
-                _ => key(vk.0)
-                    .filter(|_| any)
-                    .map(|key| Recorded::Set(Hotkey { ctrl: s.ctrl, alt: s.alt, shift: s.shift, win: s.win, key })),
-            };
-        }
-        _ => {}
-    }
-    if s.result.is_some() && !(s.ctrl || s.alt || s.shift || s.win) {
+    s.key(vk, down);
+    if s.done() {
         // SAFETY: low-level hook callbacks run on the installing thread, whose loop this ends.
         unsafe { PostQuitMessage(0) };
     }
@@ -160,5 +179,63 @@ mod tests {
         assert_eq!(key(0x20), Some(Key::Space));
         assert_eq!(key(0x0D), None); // Enter
         assert_eq!(key(0xBA), None); // OEM key
+    }
+
+    fn state() -> State {
+        State { ctrl: false, alt: false, shift: false, win: false, result: None }
+    }
+
+    fn press(s: &mut State, keys: &[VIRTUAL_KEY]) {
+        for &vk in keys {
+            s.key(vk, true);
+        }
+    }
+
+    #[test]
+    fn a_key_with_modifiers_is_recorded_once_they_are_released() {
+        let mut s = state();
+        press(&mut s, &[VK_LCONTROL, VK_RSHIFT, VIRTUAL_KEY(0x4B)]);
+        let want = Hotkey { ctrl: true, alt: false, shift: true, win: false, key: Key::Char('K') };
+        assert_eq!(s.result, Some(Recorded::Set(want)));
+        assert!(!s.done(), "modifiers still held");
+        s.key(VK_LCONTROL, false);
+        s.key(VK_RSHIFT, false);
+        assert!(s.done());
+    }
+
+    #[test]
+    fn a_plain_key_is_ignored_and_the_first_decision_stays() {
+        let mut s = state();
+        press(&mut s, &[VIRTUAL_KEY(0x41)]);
+        assert_eq!(s.result, None, "typing a letter alone sets nothing");
+        press(&mut s, &[VK_LWIN, VK_F5, VIRTUAL_KEY(0x41)]);
+        let want = Hotkey { ctrl: false, alt: false, shift: false, win: true, key: Key::F(5) };
+        assert_eq!(s.result, Some(Recorded::Set(want)));
+    }
+
+    #[test]
+    fn escape_cancels_and_backspace_or_delete_clears() {
+        for (vk, want) in [(VK_ESCAPE, Recorded::Cancel), (VK_BACK, Recorded::Clear), (VK_DELETE, Recorded::Clear)] {
+            let mut s = state();
+            s.key(vk, true);
+            assert_eq!(s.result, Some(want));
+            assert!(s.done());
+        }
+    }
+
+    #[test]
+    fn a_key_coming_up_decides_nothing() {
+        let mut s = state();
+        press(&mut s, &[VK_LMENU]);
+        s.key(VIRTUAL_KEY(0x51), false);
+        assert_eq!(s.result, None);
+    }
+
+    #[test]
+    fn the_child_answer_reads_back() {
+        assert_eq!(answer("set Ctrl+Shift+K\r\n"), Ok(Some("Ctrl+Shift+K".into())));
+        assert_eq!(answer("clear\n"), Ok(None));
+        assert_eq!(answer("cancel\n"), Err("cancel".into()));
+        assert_eq!(answer(""), Err("cancel".into()), "a child that died says nothing");
     }
 }

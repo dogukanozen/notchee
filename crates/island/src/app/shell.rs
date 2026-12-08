@@ -4,9 +4,10 @@
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, AtomicU32, Ordering};
 
+use notchee_core::conceal::{self, Conceal, Screen};
 use notchee_core::i18n;
 use notchee_core::island::{Metrics, Mode};
-use notchee_core::settings::{Autohide, Fullscreen, Settings, Shape};
+use notchee_core::settings::{Settings, Shape};
 use notchee_win::display;
 use notchee_win::window::{cursor, kill_timer, post, set_timer};
 use windows::Win32::Foundation::*;
@@ -202,7 +203,7 @@ pub fn drop_files(e: DropEvent) {
 /// the whole window is hit-testable while animating, so inside is judged against the target mode's body; over a
 /// fullscreen app showing only alerts the mouse never counts.
 pub fn inside(x: i32, y: i32) -> bool {
-    if conceal() == Conceal::Alerts {
+    if !conceal().takes_mouse() {
         return false;
     }
     match LAYOUT.get() {
@@ -349,18 +350,7 @@ fn resting(m: &Metrics) -> (f32, f32) {
 }
 
 fn hot_rect(m: &Metrics, layout: Layout, mode: Mode) -> (i32, i32, i32, i32) {
-    let s = layout.scale();
-    let (cw, _) = m.canvas_size();
-    let (w, h, pad_x, pad_y) = match mode {
-        Mode::Collapsed => {
-            let (w, h) = resting(m);
-            (w, h, 16.0, 5.0)
-        }
-        Mode::Expanded => (m.expanded.0, m.expanded.1, m.ear, 0.0),
-        Mode::Hud => (m.hud.0, m.hud.1, m.ear, 0.0),
-    };
-    let px = |v: f32| (v * s).round().max(0.0) as i32;
-    (px((cw - w) * 0.5 - pad_x), 0, px((cw + w) * 0.5 + pad_x), px(m.top + h + pad_y))
+    m.hot_rect(mode, resting(m), layout.scale())
 }
 
 /// the transparent area around the closed island passes clicks through to windows below.
@@ -523,33 +513,13 @@ pub fn relocate(hwnd: HWND) -> bool {
     }
 }
 
-/// how the island is kept out of sight: not at all, only until a gauge or card comes, also until the mouse reaches
-/// the top edge, or entirely.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Conceal {
-    None,
-    Alerts,
-    Peek,
-    Full,
+fn screen() -> Screen {
+    Screen { user_hidden: USER_HIDDEN.get(), fullscreen: FULLSCREEN.get(), maximized: MAXIMIZED.get() }
 }
 
 fn conceal() -> Conceal {
     let island = settings::current().island;
-    if USER_HIDDEN.get() {
-        return Conceal::Full;
-    }
-    if FULLSCREEN.get() {
-        match island.fullscreen {
-            Fullscreen::Hide => return Conceal::Full,
-            Fullscreen::Alerts => return Conceal::Alerts,
-            Fullscreen::Show => {}
-        }
-    }
-    match island.autohide {
-        Autohide::Always => Conceal::Peek,
-        Autohide::Maximized if MAXIMIZED.get() => Conceal::Peek,
-        _ => Conceal::None,
-    }
+    Conceal::new(screen(), island.fullscreen, island.autohide)
 }
 
 pub fn recheck() {
@@ -559,7 +529,7 @@ pub fn recheck() {
 /// the top edge lights only where the island could show: not while the user hid it, and over a fullscreen app
 /// only when the island shows there too.
 pub fn glow_allowed() -> bool {
-    !USER_HIDDEN.get() && (!FULLSCREEN.get() || settings::current().island.fullscreen == Fullscreen::Show)
+    conceal::glow_allowed(screen(), settings::current().island.fullscreen)
 }
 
 /// a gauge or card on screen brings a concealed island back for as long as it shows.
@@ -584,13 +554,7 @@ pub fn apply_visibility(hwnd: HWND) {
     {
         PEEKING.set(false);
     }
-    let show = tools::alert_visible()
-        || match kind {
-            Conceal::None => true,
-            Conceal::Alerts => NOTICE.get(),
-            Conceal::Peek => NOTICE.get() || PEEKING.get(),
-            Conceal::Full => false,
-        };
+    let show = kind.shows(tools::alert_visible(), NOTICE.get(), PEEKING.get());
     let peek_hidden = !show && kind == Conceal::Peek;
     if peek_hidden != PEEK_HIDDEN.replace(peek_hidden) {
         post(hwnd, WM_APP_REGION, 0);

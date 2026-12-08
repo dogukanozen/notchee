@@ -66,7 +66,11 @@ pub fn title(transcript: &str) -> Option<String> {
         let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
         let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty());
         match v.get("type").and_then(Value::as_str) {
-            Some("custom-title") if let Some(t) = text("customTitle") => return Some(t.to_owned()),
+            Some("custom-title") => {
+                if let Some(t) = text("customTitle") {
+                    return Some(t.to_owned());
+                }
+            }
             Some("ai-title") if made.is_none() => made = text("aiTitle").map(str::to_owned),
             _ => {}
         }
@@ -137,7 +141,13 @@ pub fn set_hooks(text: Option<&str>, exe: Option<&str>) -> Result<Option<String>
     let wanted: Vec<(String, Option<String>, Value)> = exe
         .map(|exe| EVENTS.iter().map(|(e, m)| (e.to_string(), m.map(str::to_owned), handler(exe))).collect())
         .unwrap_or_default();
-    if installed(hooks) == wanted {
+    // the order events appear in is the user's: their own hooks for the same events may come first.
+    let by_event =
+        |h: &(String, Option<String>, Value), k: &(String, Option<String>, Value)| (&h.0, &h.1).cmp(&(&k.0, &k.1));
+    let (mut found, mut sorted) = (installed(hooks), wanted.clone());
+    found.sort_by(by_event);
+    sorted.sort_by(by_event);
+    if found == sorted {
         return Ok(None);
     }
     let mut hooks = hooks.clone();
@@ -244,6 +254,13 @@ mod tests {
         let removed: Value = serde_json::from_str(&set_hooks(Some(&moved), None).unwrap().unwrap()).unwrap();
         assert_eq!(removed, serde_json::from_str::<Value>(user).unwrap(), "only Notchee's entries go");
         assert_eq!(set_hooks(Some(user), None), Ok(None));
+    }
+
+    #[test]
+    fn hooks_in_place_after_the_users_own_events_need_no_write() {
+        let user = r#"{"hooks": {"Notification": [{"hooks": [{"type": "command", "command": "a"}]}]}}"#;
+        let added = set_hooks(Some(user), Some(EXE)).unwrap().expect("hooks are missing");
+        assert_eq!(set_hooks(Some(&added), Some(EXE)), Ok(None), "the file is not rewritten on every start");
     }
 
     #[test]

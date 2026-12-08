@@ -19,6 +19,8 @@ base64 = "0.23"
 embed-resource = "3.0.11"
 intl_pluralrules = "7.0.2"
 png = "0.18"
+# dev-only: generated cases for the rules in `crates/core/tests`; no fork or timeout, so no extra processes.
+proptest = { version = "1.11", default-features = false, features = ["std"] }
 serde = { version = "1.0.229", features = ["derive"] }
 # keeps the key order of the files it rewrites, such as Claude Code's settings.
 serde_json = { version = "1", features = ["preserve_order"] }
