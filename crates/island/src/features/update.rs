@@ -70,16 +70,9 @@ fn check(hwnd: HWND) {
 }
 
 fn ask(channel: Channel) -> Result<Option<Release>, String> {
-    match channel {
-        Channel::Stable => notchee_win::update::latest()
-            .map(|body| body.and_then(|b| update::newer_stable(env!("CARGO_PKG_VERSION"), &b))),
-        // a build made by hand has no build time to compare with.
-        Channel::Nightly => match Channel::built() {
-            Some(built) => {
-                notchee_win::update::recent().map(|body| body.and_then(|b| update::newer_nightly(built, &b)))
-            }
-            None => Ok(None),
-        },
+    match notchee_win::update::check(channel, env!("CARGO_PKG_VERSION"))? {
+        notchee_win::update::Check::Available(release) => Ok(Some(release)),
+        notchee_win::update::Check::UpToDate | notchee_win::update::Check::LocalBuild => Ok(None),
     }
 }
 

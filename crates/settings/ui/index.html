@@ -283,7 +283,6 @@
           <div class="tcard"><span class="pic" data-pic="card-lock-keys"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.lock_keys"></div><div class="row-sub" data-i18n="notices.lock_keys.detail"></div></div><button class="switch" id="lock-keys-switch" role="switch" aria-checked="true" data-i18n-label="notices.lock_keys"></button></div></div>
           <div class="tcard"><span class="pic" data-pic="card-mic-camera"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.mic_camera"></div><div class="row-sub" data-i18n="notices.mic_camera.detail"></div></div><button class="switch" id="mic-camera-switch" role="switch" aria-checked="true" data-i18n-label="notices.mic_camera"></button></div></div>
           <div class="tcard"><span class="pic" data-pic="card-claude-code"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.claude_code"></div><div class="row-sub" data-i18n="notices.claude_code.detail"></div></div><button class="switch" id="claude-code-switch" role="switch" aria-checked="false" data-i18n-label="notices.claude_code"></button></div></div>
-          <div class="tcard"><span class="pic" data-pic="card-update"></span><div class="tcard-foot"><div class="row-text"><div class="row-title" data-i18n="notices.updates"></div><div class="row-sub" data-i18n="notices.updates.detail"></div></div><button class="switch" id="updates-switch" role="switch" aria-checked="true" data-i18n-label="notices.updates"></button></div></div>
         </div>
         <div class="group choice" id="glow-group">
           <div class="row-title" data-i18n="notices.glow"></div><div class="row-sub" data-i18n="notices.glow.detail"></div>
@@ -322,13 +321,6 @@
             <button data-v="25"></button>
           </div>
         </div>
-        <div class="group choice" id="update-channel-group">
-          <div class="row-title" data-i18n="notices.update_channel"></div><div class="row-sub" data-i18n="notices.update_channel.detail"></div>
-          <div class="cards two" id="update-channel-seg">
-            <button data-v="stable"><span data-i18n="notices.update_channel.stable"></span></button>
-            <button data-v="nightly"><span data-i18n="notices.update_channel.nightly"></span></button>
-          </div>
-        </div>
         <p class="caption" data-i18n="notices.caption"></p>
       </section>
 
@@ -338,7 +330,34 @@
           <h2>Notchee</h2>
           <p id="about-sub"></p>
         </div>
-        <div class="group">
+        <div class="group" id="updates-store" hidden>
+          <div class="row">
+            <div class="row-text"><div class="row-title" data-i18n="about.updates"></div><div class="row-sub" data-i18n="about.updates.store"></div></div>
+          </div>
+        </div>
+        <div id="updates-github">
+          <div class="group">
+            <div class="row">
+              <div class="row-text"><div class="row-title" data-i18n="about.updates"></div><div class="row-sub" id="update-status" data-i18n="about.updates.check_detail"></div></div>
+              <div class="row-acts">
+                <button class="btn primary" id="open-update" hidden data-i18n="about.updates.open"></button>
+                <button class="btn" id="check-updates" data-i18n="about.updates.check"></button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-text"><div class="row-title" data-i18n="about.updates.notify"></div><div class="row-sub" data-i18n="about.updates.notify.detail"></div></div>
+              <button class="switch" id="updates-switch" role="switch" aria-checked="true" data-i18n-label="about.updates.notify"></button>
+            </div>
+          </div>
+          <div class="group choice" id="update-channel-group">
+            <div class="row-title" data-i18n="about.update_channel"></div><div class="row-sub" data-i18n="about.update_channel.detail"></div>
+            <div class="cards two" id="update-channel-seg">
+              <button data-v="stable"><span data-i18n="about.update_channel.stable"></span></button>
+              <button data-v="nightly"><span data-i18n="about.update_channel.nightly"></span></button>
+            </div>
+          </div>
+        </div>
+        <div class="group about-links">
           <div class="row">
             <div class="row-text"><div class="row-title" data-i18n="about.tour"></div></div>
             <button class="btn" id="show-tour" data-i18n="about.tour.show"></button>

@@ -4,6 +4,9 @@ mod apps;
 mod hotkey;
 mod store;
 
+use std::sync::Mutex;
+
+use notchee_core::channel::Channel;
 use notchee_core::content::{Part, PillPlan};
 use notchee_core::i18n;
 use notchee_core::island::Metrics;
@@ -11,6 +14,9 @@ use notchee_core::settings::{PillSettings, Settings, TOUR_ARG, default_file};
 use notchee_win::{display, startup};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
+
+/// the newest release page found by the last manual check, so the UI never passes a URL to `explorer.exe`.
+static FOUND_UPDATE_URL: Mutex<Option<String>> = Mutex::new(None);
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     tauri::async_runtime::spawn_blocking(f).await.expect("background task panicked")
@@ -56,10 +62,54 @@ fn startup_enabled() -> bool {
     startup::enabled()
 }
 
-/// the Store build, which the Store updates; the settings app then has no update channel to pick.
+/// the Store build, which the Store updates; About shows a Store notice instead of GitHub update controls.
 #[tauri::command]
 fn packaged() -> bool {
     notchee_win::package::packaged()
+}
+
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum UpdateCheck {
+    UpToDate,
+    LocalBuild,
+    Available { version: String },
+}
+
+#[tauri::command]
+async fn check_updates(channel: Channel) -> Result<UpdateCheck, String> {
+    if notchee_win::package::packaged() {
+        *FOUND_UPDATE_URL.lock().unwrap() = None;
+        return Err("Store builds update through the Microsoft Store".into());
+    }
+    match blocking(move || notchee_win::update::check(channel, env!("CARGO_PKG_VERSION"))).await {
+        Ok(notchee_win::update::Check::Available(release)) => {
+            *FOUND_UPDATE_URL.lock().unwrap() = Some(release.url);
+            Ok(UpdateCheck::Available { version: notchee_core::update::label(&release.tag) })
+        }
+        Ok(notchee_win::update::Check::UpToDate) => {
+            *FOUND_UPDATE_URL.lock().unwrap() = None;
+            Ok(UpdateCheck::UpToDate)
+        }
+        Ok(notchee_win::update::Check::LocalBuild) => {
+            *FOUND_UPDATE_URL.lock().unwrap() = None;
+            Ok(UpdateCheck::LocalBuild)
+        }
+        Err(e) => {
+            *FOUND_UPDATE_URL.lock().unwrap() = None;
+            notchee_win::report!("[Update] manual check failed: {e}");
+            Err(e)
+        }
+    }
+}
+
+#[tauri::command]
+fn open_update() -> Result<(), String> {
+    let url = FOUND_UPDATE_URL.lock().unwrap().clone();
+    if let Some(url) = url {
+        std::process::Command::new("explorer.exe").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -225,6 +275,8 @@ fn main() {
             startup_enabled,
             set_startup,
             packaged,
+            check_updates,
+            open_update,
             displays,
             pill_plan,
             edit_file,

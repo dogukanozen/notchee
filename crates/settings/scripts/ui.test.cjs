@@ -99,7 +99,10 @@ let saved = [],
   fits = true,
   inFlight = 0,
   maxInFlight = 0,
-  nextHotkey = null;
+  nextHotkey = null,
+  checkResult = { status: 'up_to_date' },
+  checkCalls = [],
+  openCalls = 0;
 const events = {};
 const initial = {
   island: { hotkey: 'Win+Shift+D', monitor: 0, follow_mouse: false, lock: 'right', lock_hotkey: '' },
@@ -134,6 +137,14 @@ const backend = {
     if (name === 'load') return structuredClone(initial);
     if (name === 'displays' || name === 'apps' || name === 'icons') return [];
     if (name === 'record_hotkey') return nextHotkey;
+    if (name === 'check_updates') {
+      checkCalls.push(args.channel);
+      return typeof checkResult === 'function' ? checkResult(args) : checkResult;
+    }
+    if (name === 'open_update') {
+      openCalls++;
+      return null;
+    }
     if (name === 'pill_plan') {
       const named = ['left', 'center', 'right'].some(z => (args.pill[z] ?? []).length);
       const parts = named ? [{ id: 'cover', left: 8, width: 16 }] : null;
@@ -446,14 +457,41 @@ for (const [, src] of fs
   await light(glowScreens[1], 'picking screens saves');
   assert.equal(saved.at(-1).notices.glow_screens, 'all');
   assert.equal(on(glowScreens), 'all');
+  assert.equal(el('#updates-store').hidden, true);
+  assert.equal(el('#updates-github').hidden, false);
   assert.equal(on(channels), 'stable', 'updates come from Stable unless picked');
-  assert.equal(channels[1].disabled, false);
+  assert.ok(!channels[1].disabled);
   await light(channels[1], 'picking Nightly saves');
   assert.equal(saved.at(-1).notices.update_channel, 'nightly');
   await light(el('#updates-switch'), 'turning updates off saves');
   assert.equal(saved.at(-1).notices.updates, false);
-  assert.equal(el('#update-channel-group').classList.contains('off'), true, 'no channel without updates');
-  assert.equal(channels[0].disabled, true);
+  assert.ok(!channels[0].disabled, 'manual checks still use the channel when daily cards are off');
+  assert.ok(!channels[1].disabled);
+  checkResult = { status: 'up_to_date' };
+  await el('#check-updates').listeners.click();
+  assert.equal(checkCalls.at(-1), 'nightly');
+  assert.equal(el('#update-status').textContent, "You're up to date.");
+  assert.equal(el('#open-update').hidden, true);
+  assert.equal(el('#check-updates').disabled, false);
+  assert.equal(el('#update-status').classList.contains('error'), false);
+  checkResult = { status: 'available', version: '2026-12-10' };
+  await el('#check-updates').listeners.click();
+  assert.equal(el('#update-status').textContent, '2026-12-10 is available.');
+  assert.equal(el('#open-update').hidden, false);
+  await el('#open-update').listeners.click();
+  assert.equal(openCalls, 1);
+  await light(channels[0], 'picking Stable resets update check status');
+  assert.equal(el('#open-update').hidden, true);
+  assert.equal(el('#update-status').textContent, 'Check GitHub for a newer release.');
+  checkResult = { status: 'local_build' };
+  await el('#check-updates').listeners.click();
+  assert.equal(el('#update-status').textContent, "Local builds can't be compared with Nightly.");
+  assert.equal(el('#open-update').hidden, true);
+  checkResult = () => Promise.reject(new Error('offline'));
+  await el('#check-updates').listeners.click();
+  assert.equal(el('#update-status').textContent, "Couldn't check for updates.");
+  assert.equal(el('#update-status').classList.contains('error'), true);
+  assert.equal(el('#open-update').hidden, true);
   const follow = saved.length + 1;
   el('#follow-switch').listeners.click();
   while (saved.length < follow && Date.now() < until + 4000) await new Promise(r => setTimeout(r, 2));
@@ -534,6 +572,26 @@ for (const [, src] of fs
   assert.equal(saved.at(-1).appearance.language, 'en');
   assert.equal(document.documentElement.lang, 'en');
   assert.match(el('#page-list').innerHTML, /Timer.*Media.*Shelf/s);
+  const pkgEls = new Map();
+  const pkgEl = id => (pkgEls.has(id) ? pkgEls.get(id) : pkgEls.set(id, new Element()).get(id));
+  const pkgPages = [];
+  vm.runInNewContext(fs.readFileSync(path.join(ui, 'pages/about.js'), 'utf8'), {
+    window: { pages: pkgPages },
+    backend: { version: async () => '0.1.1' },
+  });
+  const pkgAbout = pkgPages[0]({
+    $: pkgEl,
+    call: async cmd => cmd === 'packaged',
+    t: (k, a = {}) => (k === 'about.version' ? `Version ${a.version}` : k),
+    save() {},
+    status() {},
+    segs: () => () => {},
+    settings: {},
+  });
+  await pkgAbout.load();
+  pkgAbout.render();
+  assert.equal(pkgEl('#updates-store').hidden, false);
+  assert.equal(pkgEl('#updates-github').hidden, true);
   console.log('UI handlers: live settings updates, language switch and serialized save snapshots passed.');
 })().catch(e => {
   console.error(e);

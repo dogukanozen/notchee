@@ -111,7 +111,12 @@
     },
     hotkey_taken: a => a.hotkey === 'Win+E',
     startup_enabled: () => startup,
-    packaged: () => false,
+    packaged: () => location.search.includes('packaged'),
+    check_updates: async () => {
+      await wait(400);
+      return { status: 'up_to_date' };
+    },
+    open_update: () => {},
     tour_requested: () => location.search.includes('tour'),
     set_startup: a => (startup = a.on),
     // a rough stand-in for the core's layout, only so the page can be looked at in a plain browser.

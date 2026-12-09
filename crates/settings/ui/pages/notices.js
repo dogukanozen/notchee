@@ -1,6 +1,6 @@
 // Notices: which cards briefly appear on the island.
 (window.pages ??= []).push(app => {
-  const { $, $$, call, t, save } = app;
+  const { $, $$, t, save } = app;
 
   const renderSegs = app.segs(
     {
@@ -8,7 +8,6 @@
       'ai-step-seg': ['notices', 'ai_usage_step', 10],
       'glow-style-seg': ['notices', 'glow_style', 'line'],
       'glow-screens-seg': ['notices', 'glow_screens', 'island'],
-      'update-channel-seg': ['notices', 'update_channel', 'stable'],
     },
     () => renderStep(),
   );
@@ -29,7 +28,6 @@
     lock_keys: $('#lock-keys-switch'),
     mic_camera: $('#mic-camera-switch'),
     claude_code: $('#claude-code-switch'),
-    updates: $('#updates-switch'),
   };
   // it changes Claude Code's own settings, so it waits to be switched on.
   const offByDefault = new Set(['claude_code']);
@@ -65,20 +63,11 @@
     });
   }
 
-  // the channel only means something while a build from GitHub asks for updates; the Store updates its own.
-  let packaged = false;
-  function renderChannel() {
-    const asks = isOn('updates') && !packaged;
-    $('#update-channel-group').classList.toggle('off', !asks);
-    $$('button', $('#update-channel-seg')).forEach(b => (b.disabled = !asks));
-  }
-
   function renderNotices() {
     for (const [key, sw] of Object.entries(cardSwitches)) sw.setAttribute('aria-checked', isOn(key));
     renderSegs();
     renderStep();
     renderGlow();
-    renderChannel();
   }
   for (const [key, sw] of Object.entries(cardSwitches)) {
     sw.addEventListener('click', () => {
@@ -89,9 +78,6 @@
   }
 
   return {
-    async load() {
-      packaged = await call('packaged');
-    },
     render: renderNotices,
   };
 });

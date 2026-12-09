@@ -7,5 +7,21 @@
   "about.folder": "Ayar klasörü",
   "about.folder.detail": "Dosyaya elle yaptığın düzenlemeler ve yorumlar korunur.",
   "about.log": "Hata kaydı",
-  "about.log.detail": "Bu bilgisayarda kalır. Hata bildirirken ekle."
+  "about.log.detail": "Bu bilgisayarda kalır. Hata bildirirken ekle.",
+  "about.updates": "Güncellemeler",
+  "about.updates.store": "Microsoft Store'dan kuruldu. Güncellemeler Store üzerinden otomatik yapılır.",
+  "about.updates.check_detail": "GitHub'da yeni sürüm olup olmadığına bak.",
+  "about.updates.check": "Şimdi bak",
+  "about.updates.checking": "Bakılıyor…",
+  "about.updates.up_to_date": "Güncelsin.",
+  "about.updates.available": "{version} sürümü hazır.",
+  "about.updates.local": "Yerel derlemeler Nightly ile karşılaştırılamaz.",
+  "about.updates.failed": "Güncelleme kontrolü başarısız.",
+  "about.updates.open": "Sürümü aç",
+  "about.updates.notify": "Güncelleme bildirimleri",
+  "about.updates.notify.detail": "GitHub'da yeni sürüm çıkınca adada kart göster. Günde bir kez bakılır.",
+  "about.update_channel": "Güncelleme kanalı",
+  "about.update_channel.detail": "Stable test edilmiş sürümleri alır. Nightly her gece en yeni koddan derlenir, bozulabilir; Stable'ın yanına kurulur.",
+  "about.update_channel.stable": "Stable",
+  "about.update_channel.nightly": "Nightly"
 }

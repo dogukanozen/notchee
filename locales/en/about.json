@@ -7,5 +7,21 @@
   "about.folder": "Settings folder",
   "about.folder.detail": "Your own edits and comments in the file are kept.",
   "about.log": "Error log",
-  "about.log.detail": "Stays on this PC. Attach it to a bug report."
+  "about.log.detail": "Stays on this PC. Attach it to a bug report.",
+  "about.updates": "Updates",
+  "about.updates.store": "Installed from the Microsoft Store. Updates are handled automatically by the Store.",
+  "about.updates.check_detail": "Check GitHub for a newer release.",
+  "about.updates.check": "Check now",
+  "about.updates.checking": "Checking…",
+  "about.updates.up_to_date": "You're up to date.",
+  "about.updates.available": "{version} is available.",
+  "about.updates.local": "Local builds can't be compared with Nightly.",
+  "about.updates.failed": "Couldn't check for updates.",
+  "about.updates.open": "Open release",
+  "about.updates.notify": "Notify about updates",
+  "about.updates.notify.detail": "Show a card on the island when a newer version is out on GitHub. Checked once a day.",
+  "about.update_channel": "Update channel",
+  "about.update_channel.detail": "Stable gets tested releases. Nightly is built from the newest code every night and can break; it installs next to Stable.",
+  "about.update_channel.stable": "Stable",
+  "about.update_channel.nightly": "Nightly"
 }

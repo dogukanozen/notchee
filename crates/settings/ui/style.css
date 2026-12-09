@@ -565,6 +565,29 @@ kbd {
 .btn:hover {
   background: var(--hover);
 }
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.btn:disabled:hover {
+  background: var(--ctl-bg);
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ind-text);
+  font-weight: 500;
+}
+.btn.primary:hover {
+  background: var(--accent);
+  opacity: 0.88;
+}
+.row-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
 .select {
   height: 32px;
   max-width: 220px;
@@ -1010,6 +1033,9 @@ img.ico {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
+}
+.about-links {
+  margin-top: 12px;
 }
 .mono {
   font-family: 'Cascadia Mono', Consolas, monospace;
