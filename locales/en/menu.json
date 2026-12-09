@@ -4,5 +4,7 @@
   "menu.lock": "Lock",
   "menu.settings": "Settings",
   "menu.update": "Get {version}",
+  "menu.update_restart": "Restart to update ({version})",
+  "menu.update_install": "Install {version}",
   "menu.quit": "Quit"
 }

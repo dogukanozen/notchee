@@ -4,5 +4,7 @@
   "menu.lock": "Kilitle",
   "menu.settings": "Ayarlar",
   "menu.update": "{version} sürümünü al",
+  "menu.update_restart": "Güncellemek için yeniden başlat ({version})",
+  "menu.update_install": "{version} sürümünü kur",
   "menu.quit": "Çıkış"
 }

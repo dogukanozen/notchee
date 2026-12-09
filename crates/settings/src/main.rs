@@ -11,12 +11,16 @@ use notchee_core::content::{Part, PillPlan};
 use notchee_core::i18n;
 use notchee_core::island::Metrics;
 use notchee_core::settings::{PillSettings, Settings, TOUR_ARG, default_file};
+use notchee_core::update::Staged;
+use notchee_win::update::StageProgress;
 use notchee_win::{display, startup};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
 
 /// the newest release page found by the last manual check, so the UI never passes a URL to `explorer.exe`.
 static FOUND_UPDATE_URL: Mutex<Option<String>> = Mutex::new(None);
+/// the staged installer prepared by the last check or already waiting on disk.
+static READY_UPDATE: Mutex<Option<Staged>> = Mutex::new(None);
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     tauri::async_runtime::spawn_blocking(f).await.expect("background task panicked")
@@ -69,35 +73,158 @@ fn packaged() -> bool {
 }
 
 #[derive(Serialize)]
+struct ReadyInfo {
+    channel: Channel,
+    version: String,
+    in_place: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct UpdateProgress {
+    stage: &'static str,
+    version: String,
+    percent: Option<u8>,
+}
+
+#[derive(Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 enum UpdateCheck {
     UpToDate,
     LocalBuild,
+    Ready { version: String, in_place: bool },
     Available { version: String },
+    DownloadFailed { version: String },
+}
+
+#[derive(Serialize)]
+struct ApplyOutcome {
+    in_place: bool,
 }
 
 #[tauri::command]
-async fn check_updates(channel: Channel) -> Result<UpdateCheck, String> {
+fn ready_update() -> Option<ReadyInfo> {
+    if notchee_win::package::packaged() {
+        *READY_UPDATE.lock().unwrap() = None;
+        return None;
+    }
+    notchee_win::update::cleanup_stale(env!("CARGO_PKG_VERSION"));
+    let Some(staged) = notchee_win::update::load_ready(None, env!("CARGO_PKG_VERSION")) else {
+        *READY_UPDATE.lock().unwrap() = None;
+        return None;
+    };
+    *FOUND_UPDATE_URL.lock().unwrap() = Some(staged.url.clone());
+    let info = ReadyInfo {
+        channel: staged.channel,
+        version: notchee_core::update::label(&staged.tag),
+        in_place: staged.in_place(),
+    };
+    *READY_UPDATE.lock().unwrap() = Some(staged);
+    Some(info)
+}
+
+#[tauri::command]
+async fn check_updates(app: tauri::AppHandle, channel: Channel) -> Result<UpdateCheck, String> {
     if notchee_win::package::packaged() {
         *FOUND_UPDATE_URL.lock().unwrap() = None;
+        *READY_UPDATE.lock().unwrap() = None;
         return Err("Store builds update through the Microsoft Store".into());
     }
     match blocking(move || notchee_win::update::check(channel, env!("CARGO_PKG_VERSION"))).await {
         Ok(notchee_win::update::Check::Available(release)) => {
-            *FOUND_UPDATE_URL.lock().unwrap() = Some(release.url);
-            Ok(UpdateCheck::Available { version: notchee_core::update::label(&release.tag) })
+            *FOUND_UPDATE_URL.lock().unwrap() = Some(release.url.clone());
+            let version = notchee_core::update::label(&release.tag);
+            if release.installer.is_none() {
+                *READY_UPDATE.lock().unwrap() = None;
+                return Ok(UpdateCheck::Available { version });
+            }
+            let version_for_emit = version.clone();
+            let staged = blocking(move || {
+                let mut last_percent: Option<u8> = None;
+                let mut sent_verifying = false;
+                notchee_win::update::stage(channel, &release, |progress| match progress {
+                    StageProgress::Downloading { downloaded, total } => {
+                        let percent = total.and_then(|t| (t > 0).then(|| ((downloaded * 100) / t).min(100) as u8));
+                        if percent != last_percent || last_percent.is_none() {
+                            last_percent = Some(percent.unwrap_or(0));
+                            let _ = app.emit(
+                                "update-progress",
+                                UpdateProgress { stage: "downloading", version: version_for_emit.clone(), percent },
+                            );
+                        }
+                    }
+                    StageProgress::Verifying if !sent_verifying => {
+                        sent_verifying = true;
+                        let _ = app.emit(
+                            "update-progress",
+                            UpdateProgress { stage: "verifying", version: version_for_emit.clone(), percent: None },
+                        );
+                    }
+                    StageProgress::Verifying => {}
+                })
+            })
+            .await;
+            match staged {
+                Ok(staged) => {
+                    let in_place = staged.in_place();
+                    *READY_UPDATE.lock().unwrap() = Some(staged);
+                    Ok(UpdateCheck::Ready { version, in_place })
+                }
+                Err(e) => {
+                    notchee_win::report!("[Update] download failed: {e}");
+                    *READY_UPDATE.lock().unwrap() = None;
+                    Ok(UpdateCheck::DownloadFailed { version })
+                }
+            }
         }
         Ok(notchee_win::update::Check::UpToDate) => {
             *FOUND_UPDATE_URL.lock().unwrap() = None;
+            *READY_UPDATE.lock().unwrap() = None;
             Ok(UpdateCheck::UpToDate)
         }
         Ok(notchee_win::update::Check::LocalBuild) => {
             *FOUND_UPDATE_URL.lock().unwrap() = None;
+            *READY_UPDATE.lock().unwrap() = None;
             Ok(UpdateCheck::LocalBuild)
         }
         Err(e) => {
             *FOUND_UPDATE_URL.lock().unwrap() = None;
+            *READY_UPDATE.lock().unwrap() = None;
             notchee_win::report!("[Update] manual check failed: {e}");
+            Err(e)
+        }
+    }
+}
+
+#[tauri::command]
+async fn apply_update(app: tauri::AppHandle) -> Result<ApplyOutcome, String> {
+    if notchee_win::package::packaged() {
+        return Err("Store builds update through the Microsoft Store".into());
+    }
+    let staged = READY_UPDATE
+        .lock()
+        .unwrap()
+        .clone()
+        .or_else(|| notchee_win::update::load_ready(None, env!("CARGO_PKG_VERSION")))
+        .ok_or_else(|| "no update is ready".to_owned())?;
+    let in_place = staged.in_place();
+    let result = blocking(move || notchee_win::update::apply(&staged)).await;
+    match result {
+        Ok(()) => {
+            *READY_UPDATE.lock().unwrap() = None;
+            if !in_place {
+                notchee_win::update::clear_staged();
+            } else {
+                // let the IPC response return before exiting while the silent installer replaces the files.
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    app.exit(0);
+                });
+            }
+            Ok(ApplyOutcome { in_place })
+        }
+        Err(e) => {
+            notchee_win::report!("[Update] install failed: {e}");
+            *READY_UPDATE.lock().unwrap() = None;
             Err(e)
         }
     }
@@ -275,7 +402,9 @@ fn main() {
             startup_enabled,
             set_startup,
             packaged,
+            ready_update,
             check_updates,
+            apply_update,
             open_update,
             displays,
             pill_plan,

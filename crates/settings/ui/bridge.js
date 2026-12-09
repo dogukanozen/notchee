@@ -112,10 +112,12 @@
     hotkey_taken: a => a.hotkey === 'Win+E',
     startup_enabled: () => startup,
     packaged: () => location.search.includes('packaged'),
+    ready_update: () => null,
     check_updates: async () => {
       await wait(400);
       return { status: 'up_to_date' };
     },
+    apply_update: async () => ({ in_place: true }),
     open_update: () => {},
     tour_requested: () => location.search.includes('tour'),
     set_startup: a => (startup = a.on),

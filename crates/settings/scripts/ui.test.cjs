@@ -100,8 +100,11 @@ let saved = [],
   inFlight = 0,
   maxInFlight = 0,
   nextHotkey = null,
+  readyResult = null,
   checkResult = { status: 'up_to_date' },
+  applyResult = { in_place: true },
   checkCalls = [],
+  applyCalls = 0,
   openCalls = 0;
 const events = {};
 const initial = {
@@ -137,9 +140,14 @@ const backend = {
     if (name === 'load') return structuredClone(initial);
     if (name === 'displays' || name === 'apps' || name === 'icons') return [];
     if (name === 'record_hotkey') return nextHotkey;
+    if (name === 'ready_update') return readyResult;
     if (name === 'check_updates') {
       checkCalls.push(args.channel);
       return typeof checkResult === 'function' ? checkResult(args) : checkResult;
+    }
+    if (name === 'apply_update') {
+      applyCalls++;
+      return typeof applyResult === 'function' ? applyResult(args) : applyResult;
     }
     if (name === 'open_update') {
       openCalls++;
@@ -478,11 +486,44 @@ for (const [, src] of fs
   await el('#check-updates').listeners.click();
   assert.equal(el('#update-status').textContent, '2026-12-10 is available.');
   assert.equal(el('#open-update').hidden, false);
+  assert.equal(el('#apply-update').hidden, true);
   await el('#open-update').listeners.click();
   assert.equal(openCalls, 1);
+  checkResult = async () => {
+    events['update-progress']({ stage: 'downloading', version: '2026-12-10', percent: 45 });
+    assert.equal(el('#update-status').textContent, 'Downloading 2026-12-10… 45%');
+    assert.equal(el('#check-updates').disabled, true);
+    events['update-progress']({ stage: 'verifying', version: '2026-12-10', percent: null });
+    assert.equal(el('#update-status').textContent, 'Verifying 2026-12-10…');
+    return { status: 'ready', version: '2026-12-10', in_place: false };
+  };
+  await el('#check-updates').listeners.click();
+  assert.equal(el('#update-status').textContent, '2026-12-10 is ready. It will install alongside this build.');
+  assert.equal(el('#apply-update').hidden, false);
+  assert.equal(el('#apply-update').textContent, 'Install 2026-12-10');
+  assert.equal(el('#open-update').hidden, true);
+  applyResult = { in_place: false };
+  await el('#apply-update').listeners.click();
+  assert.equal(applyCalls, 1);
+  assert.equal(el('#apply-update').hidden, true);
   await light(channels[0], 'picking Stable resets update check status');
   assert.equal(el('#open-update').hidden, true);
   assert.equal(el('#update-status').textContent, 'Check GitHub for a newer release.');
+  checkResult = { status: 'ready', version: '0.2.0', in_place: true };
+  await el('#check-updates').listeners.click();
+  assert.equal(el('#update-status').textContent, '0.2.0 is ready to install.');
+  assert.equal(el('#apply-update').textContent, 'Restart to update');
+  applyResult = () => Promise.reject(new Error('blocked'));
+  await el('#apply-update').listeners.click();
+  assert.equal(applyCalls, 2);
+  assert.equal(el('#update-status').textContent, "Couldn't prepare 0.2.0. You can open the release page instead.");
+  assert.equal(el('#update-status').classList.contains('error'), true);
+  assert.equal(el('#open-update').hidden, false);
+  assert.equal(el('#apply-update').hidden, true);
+  checkResult = { status: 'download_failed', version: '0.2.0' };
+  await el('#check-updates').listeners.click();
+  assert.equal(el('#update-status').classList.contains('error'), true);
+  assert.equal(el('#open-update').hidden, false);
   checkResult = { status: 'local_build' };
   await el('#check-updates').listeners.click();
   assert.equal(el('#update-status').textContent, "Local builds can't be compared with Nightly.");
@@ -577,11 +618,11 @@ for (const [, src] of fs
   const pkgPages = [];
   vm.runInNewContext(fs.readFileSync(path.join(ui, 'pages/about.js'), 'utf8'), {
     window: { pages: pkgPages },
-    backend: { version: async () => '0.1.1' },
+    backend: { version: async () => '0.1.1', on() {} },
   });
   const pkgAbout = pkgPages[0]({
     $: pkgEl,
-    call: async cmd => cmd === 'packaged',
+    call: async cmd => (cmd === 'packaged' ? true : null),
     t: (k, a = {}) => (k === 'about.version' ? `Version ${a.version}` : k),
     save() {},
     status() {},
@@ -592,6 +633,37 @@ for (const [, src] of fs
   pkgAbout.render();
   assert.equal(pkgEl('#updates-store').hidden, false);
   assert.equal(pkgEl('#updates-github').hidden, true);
+  const stagedEls = new Map();
+  const stagedEl = id => (stagedEls.has(id) ? stagedEls.get(id) : stagedEls.set(id, new Element()).get(id));
+  const stagedPages = [];
+  vm.runInNewContext(fs.readFileSync(path.join(ui, 'pages/about.js'), 'utf8'), {
+    window: { pages: stagedPages },
+    backend: { version: async () => '0.1.1', on() {} },
+  });
+  const stagedAbout = stagedPages[0]({
+    $: stagedEl,
+    call: async cmd =>
+      cmd === 'packaged'
+        ? false
+        : cmd === 'ready_update'
+          ? { channel: 'stable', version: '0.2.0', in_place: true }
+          : null,
+    t: (k, a = {}) =>
+      k === 'about.updates.restart'
+        ? 'Restart to update'
+        : k === 'about.updates.ready'
+          ? `${a.version} is ready to install.`
+          : k,
+    save() {},
+    status() {},
+    segs: () => () => {},
+    settings: { notices: { update_channel: 'stable' } },
+  });
+  await stagedAbout.load();
+  stagedAbout.render();
+  assert.equal(stagedEl('#apply-update').hidden, false);
+  assert.equal(stagedEl('#apply-update').textContent, 'Restart to update');
+  assert.equal(stagedEl('#update-status').textContent, '0.2.0 is ready to install.');
   console.log('UI handlers: live settings updates, language switch and serialized save snapshots passed.');
 })().catch(e => {
   console.error(e);

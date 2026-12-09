@@ -86,9 +86,16 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\notchee.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\notchee.exe"; Flags: nowait; Check: LaunchAfterSilent
 
 [UninstallRun]
 ; only this install's processes: the other channel may be running from its own folder.
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""Get-Process notchee, notchee-settings -ErrorAction SilentlyContinue | Where-Object Path -like '{app}\*' | Stop-Process -Force"""; Flags: runhidden waituntilterminated; RunOnceId: "StopNotchee"
 ; takes this install's Claude Code hooks out while the exe they call is still there.
 Filename: "{app}\notchee.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveClaudeHooks"
+
+[Code]
+function LaunchAfterSilent: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:LAUNCH|0}') = '1');
+end;

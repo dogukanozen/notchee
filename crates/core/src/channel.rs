@@ -24,6 +24,13 @@ impl Channel {
         }
     }
 
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Stable => "stable",
+            Self::Nightly => "nightly",
+        }
+    }
+
     /// the name Windows shows, which is also the settings folder and the start-with-Windows entry.
     pub fn name(self) -> &'static str {
         match self {

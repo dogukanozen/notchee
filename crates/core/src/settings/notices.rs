@@ -21,7 +21,7 @@ pub struct NoticeSettings {
     pub claude_code: bool,
     /// on, a build from GitHub asks GitHub once a day for a newer one; Store builds never ask.
     pub updates: bool,
-    /// where updates come from, whichever channel this build is.
+    /// where updates come from; defaults to the channel this build belongs to.
     pub update_channel: Channel,
     /// the cards that also light the screen's top edge, by `glow::Call` id; empty lights nothing.
     pub glow: Vec<String>,
@@ -75,7 +75,7 @@ impl Default for NoticeSettings {
             ai_usage_step: 10,
             claude_code: false,
             updates: true,
-            update_channel: Channel::Stable,
+            update_channel: Channel::current(),
             glow: vec!["claude_done".into(), "claude_asks".into()],
             glow_style: GlowStyle::Line,
             glow_screens: GlowScreens::Island,
@@ -109,7 +109,7 @@ impl NoticeSettings {
 }
 
 /// this table in the default settings file, with the comments users read.
-pub(super) const DEFAULT: &str = "\
+const DEFAULT_STABLE: &str = "\
 [notices]
 # Cards that briefly appear on the island. On plugging in the charger:
 charging = true
@@ -147,6 +147,52 @@ glow_style = \"line\"
 glow_screens = \"island\"
 
 ";
+
+const DEFAULT_NIGHTLY: &str = "\
+[notices]
+# Cards that briefly appear on the island. On plugging in the charger:
+charging = true
+# When the battery drops below 20% and 10% (while not charging):
+low_battery = true
+# When a paired Bluetooth device connects or disconnects:
+bluetooth = true
+# Whether Caps Lock or Num Lock is on after pressing it:
+lock_keys = true
+# When an app starts using the microphone or camera; while in use, a dot shows in the closed island
+# (orange: microphone, green: camera; \"mic\" in [pill] places it):
+mic_camera = true
+# Cards for Claude's, Codex's and Antigravity's usage, read with their own sign-in: \"steps\" each time
+# another ai_usage_step percent of a window is used, \"low\" at 20% and 10% left, \"off\" for none (it
+# isn't read then unless [pill] shows the tool). A window that ran low also shows a card when it starts over:
+ai_usage = \"off\"
+# Percent between \"steps\" cards, 5 to 50:
+ai_usage_step = 10
+# When Claude Code finishes a turn or waits on you (a question or a permission prompt). On adds Notchee's hooks
+# to Claude Code's settings.json; off takes them out:
+claude_code = false
+# When a newer Notchee is on GitHub; asks GitHub once a day. Builds from the Microsoft Store update through the
+# Store and never ask:
+updates = true
+# Which builds those are: \"stable\" releases, or \"nightly\", built from the newest code every night (may break):
+update_channel = \"nightly\"
+# Cards that also light the top edge of the screen: \"claude_done\" (Claude Code finished), \"claude_asks\" (it waits
+# on you); [] lights nothing. Not while a fullscreen app covers the island's screen, unless [island] fullscreen
+# is \"show\":
+glow = [\"claude_done\", \"claude_asks\"]
+# How it looks: \"line\" runs out from the island, \"curtain\" lights the whole edge, \"centered\" is brightest
+# round the island:
+glow_style = \"line\"
+# Where: \"island\" for the island's screen, \"all\" for every screen:
+glow_screens = \"island\"
+
+";
+
+pub(super) fn default_text() -> &'static str {
+    match Channel::current() {
+        Channel::Stable => DEFAULT_STABLE,
+        Channel::Nightly => DEFAULT_NIGHTLY,
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -243,11 +289,18 @@ charging = true
         );
         assert!(text.contains("updates = false") && text.contains("# When a newer Notchee"));
         assert_eq!(parse(&text), Ok(s));
-        assert_eq!(NoticeSettings::default().update_channel, Channel::Stable, "every build follows Stable at first");
+        assert_eq!(
+            NoticeSettings::default().update_channel,
+            Channel::current(),
+            "each build follows its own channel at first"
+        );
+        let other = if Channel::current() == Channel::Nightly { Channel::Stable } else { Channel::Nightly };
         let mut s = Settings::default();
-        s.notices.update_channel = Channel::Nightly;
+        s.notices.update_channel = other;
         let text = write("[notices]\ncharging = true\n", None, &s);
-        assert!(text.contains("update_channel = \"nightly\"") && text.contains("# Which builds those are"));
+        assert!(
+            text.contains(&format!("update_channel = \"{}\"", other.id())) && text.contains("# Which builds those are")
+        );
         assert_eq!(parse(&text), Ok(s));
         let odd = parse("[notices]\nupdate_channel = \"beta\"\n");
         assert!(odd.is_err(), "an unknown channel keeps the previous settings, as other bad values do");

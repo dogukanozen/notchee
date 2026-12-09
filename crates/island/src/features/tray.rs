@@ -80,7 +80,7 @@ pub fn lines(hidden: bool, island: &IslandSettings, locked: bool, update: Option
                 }
                 Item::Lock => (t!("menu.lock"), text(island.lock_hotkey).or(button.clone()), locked),
                 Item::Settings => (t!("menu.settings"), None, false),
-                Item::Update => (t!("menu.update", version = update.unwrap_or_default()), None, false),
+                Item::Update => (update.unwrap_or_default().to_owned(), None, false),
                 Item::Quit => (t!("menu.quit"), None, false),
             };
             Line::Item { label, accel, checked }
@@ -355,7 +355,7 @@ fn show_menu(hwnd: HWND, mut at: POINT, keyboard: bool) {
     }
     let island = crate::app::settings::current().island;
     let locked = with_scene(|s| s.locked()).unwrap_or(false);
-    let update = crate::features::update::available().map(|r| notchee_core::update::label(&r.tag));
+    let update = crate::features::update::menu_label();
     UPDATE_ROW.set(update.is_some());
     let lines = lines(shell::user_hidden(), &island, locked, update.as_deref());
     let anchor = if keyboard { icon_rect(hwnd, at) } else { RECT { left: at.x, top: at.y, right: at.x, bottom: at.y } };
@@ -371,7 +371,7 @@ fn choose(hwnd: HWND, row: usize) {
             with_scene(|s| s.set_locked(!s.locked()));
         }
         Some(Item::Settings) => crate::app::settings::open(),
-        Some(Item::Update) => crate::features::update::open(),
+        Some(Item::Update) => crate::features::update::act(),
         // SAFETY: posted from the window thread to end its own message loop.
         Some(Item::Quit) => unsafe { PostQuitMessage(0) },
         None => {}

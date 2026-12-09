@@ -4,7 +4,9 @@
 
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+
+use crate::channel::Channel;
 
 /// at most one check a day, made on launch and on waking.
 pub const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -12,10 +14,49 @@ pub const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 pub const NIGHTLY_PREFIX: &str = "nightly-";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installer {
+    pub name: String,
+    pub url: String,
+    pub checksums_url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub tag: String,
-    /// the release page; the island opens it, it never downloads anything itself.
+    /// the release page; opened as a fallback when an installer isn't staged.
     pub url: String,
+    pub installer: Option<Installer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Staged {
+    pub tag: String,
+    pub channel: Channel,
+    pub url: String,
+    pub installer: String,
+    pub sha256: String,
+}
+
+impl Staged {
+    pub fn parse(text: &str) -> Option<Self> {
+        serde_json::from_str(text).ok()
+    }
+
+    pub fn to_json(&self) -> Result<String, String> {
+        serde_json::to_string(self).map_err(|e| e.to_string())
+    }
+
+    /// true when applying this staged installer replaces the running channel in place rather than installing the
+    /// other channel alongside it.
+    pub fn in_place(&self) -> bool {
+        self.channel == Channel::current()
+    }
+}
+
+#[derive(Clone, Deserialize)]
+struct Asset {
+    name: String,
+    browser_download_url: String,
 }
 
 #[derive(Deserialize)]
@@ -26,11 +67,120 @@ struct Entry {
     draft: bool,
     #[serde(default)]
     prerelease: bool,
+    #[serde(default)]
+    assets: Vec<Asset>,
 }
 
-impl From<Entry> for Release {
-    fn from(e: Entry) -> Self {
-        Self { tag: e.tag_name, url: e.html_url }
+impl Entry {
+    fn into_release(self, target_arch: &str) -> Release {
+        let installer = installer_for(&self.tag_name, target_arch, &self.assets);
+        Release { tag: self.tag_name, url: self.html_url, installer }
+    }
+}
+
+pub fn arch() -> &'static str {
+    if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" }
+}
+
+pub fn parse_https_url(url: &str) -> Option<(&str, u16, &str)> {
+    let rest = url.strip_prefix("https://")?;
+    if rest.bytes().any(|b| b.is_ascii_control() || b == b' ') {
+        return None;
+    }
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    if authority.contains(['@', '?', '#']) {
+        return None;
+    }
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((h, p)) => (h, p.parse::<u16>().ok().filter(|p| *p > 0)?),
+        None => (authority, 443),
+    };
+    (!host.is_empty()).then_some((host, port, path))
+}
+
+pub fn is_trusted_download_host(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    host == "github.com"
+        || host == "api.github.com"
+        || (host.ends_with(".githubusercontent.com") && host.len() > ".githubusercontent.com".len())
+}
+
+fn installer_for(tag: &str, target_arch: &str, assets: &[Asset]) -> Option<Installer> {
+    if !is_safe_name(tag) {
+        return None;
+    }
+    let want = format!("notchee-{tag}-windows-{target_arch}-setup.exe");
+    let setup = assets.iter().find(|a| a.name == want)?;
+    let sums = assets.iter().find(|a| a.name == "SHA256SUMS")?;
+    let trusted = |url: &str| parse_https_url(url).is_some_and(|(host, _, _)| is_trusted_download_host(host));
+    (trusted(&setup.browser_download_url) && trusted(&sums.browser_download_url)).then(|| Installer {
+        name: setup.name.clone(),
+        url: setup.browser_download_url.clone(),
+        checksums_url: sums.browser_download_url.clone(),
+    })
+}
+
+pub fn is_safe_name(name: &str) -> bool {
+    !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && name != "." && name != ".."
+}
+
+pub fn checksum_for(sums: &str, filename: &str) -> Option<[u8; 32]> {
+    for raw in sums.lines() {
+        let line = raw.trim();
+        let Some((hex, rest)) = line.split_once([' ', '\t']) else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        let name = rest.strip_prefix('*').unwrap_or(rest);
+        let name = name.strip_prefix("./").unwrap_or(name);
+        if name == filename {
+            return hex_decode(hex);
+        }
+    }
+    None
+}
+
+pub fn hex_encode(bytes: &[u8; 32]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(64);
+    for b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0xF) as usize] as char);
+    }
+    out
+}
+
+pub fn hex_decode(hex: &str) -> Option<[u8; 32]> {
+    let bytes = hex.as_bytes();
+    if bytes.len() != 64 {
+        return None;
+    }
+    let nibble = |b: u8| match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    };
+    let mut out = [0u8; 32];
+    let (pairs, _) = bytes.as_chunks::<2>();
+    for (dst, pair) in out.iter_mut().zip(pairs) {
+        *dst = (nibble(pair[0])? << 4) | nibble(pair[1])?;
+    }
+    Some(out)
+}
+
+pub fn is_newer(channel: Channel, tag: &str, current_version: &str, current_built: Option<&str>) -> bool {
+    match channel {
+        Channel::Stable => match (tag.strip_prefix('v').and_then(numbers), numbers(current_version)) {
+            (Some(theirs), Some(ours)) => theirs > ours,
+            _ => false,
+        },
+        Channel::Nightly => {
+            is_nightly(tag) && current_built.is_some_and(|b| is_stamp(b) && &tag[NIGHTLY_PREFIX.len()..] > b)
+        }
     }
 }
 
@@ -44,8 +194,7 @@ pub fn newer_stable(version: &str, latest: &str) -> Option<Release> {
     if entry.draft || entry.prerelease {
         return None;
     }
-    let theirs = numbers(entry.tag_name.strip_prefix('v')?)?;
-    (theirs > numbers(version)?).then(|| entry.into())
+    is_newer(Channel::Stable, &entry.tag_name, version, None).then(|| entry.into_release(arch()))
 }
 
 /// `list` is the body of `releases`; the newest Nightly made after `built` (`YYYYMMDD-HHMM`, when this build was).
@@ -56,9 +205,9 @@ pub fn newer_nightly(built: &str, list: &str) -> Option<Release> {
     let entries: Vec<Entry> = serde_json::from_str(list).ok()?;
     entries
         .into_iter()
-        .filter(|e| !e.draft && is_nightly(&e.tag_name) && &e.tag_name[NIGHTLY_PREFIX.len()..] > built)
+        .filter(|e| !e.draft && is_newer(Channel::Nightly, &e.tag_name, "", Some(built)))
         .max_by(|a, b| a.tag_name.cmp(&b.tag_name))
-        .map(Release::from)
+        .map(|e| e.into_release(arch()))
 }
 
 /// `nightly-` then a stamp.
@@ -175,5 +324,87 @@ mod tests {
         assert!(due(None, now));
         assert!(!due(Some(now), now + Duration::from_secs(60)));
         assert!(due(Some(now), now + EVERY));
+    }
+
+    #[test]
+    fn picks_matching_installer_and_checksums_from_trusted_hosts() {
+        let assets = vec![
+            Asset {
+                name: "notchee-v0.2.0-windows-x64-setup.exe".into(),
+                browser_download_url: "https://github.com/dogukanozen/notchee/releases/download/v0.2.0/notchee-v0.2.0-windows-x64-setup.exe".into(),
+            },
+            Asset {
+                name: "notchee-v0.2.0-windows-arm64-setup.exe".into(),
+                browser_download_url: "https://objects.githubusercontent.com/notchee-v0.2.0-windows-arm64-setup.exe".into(),
+            },
+            Asset {
+                name: "SHA256SUMS".into(),
+                browser_download_url: "https://github.com/dogukanozen/notchee/releases/download/v0.2.0/SHA256SUMS".into(),
+            },
+        ];
+        assert_eq!(installer_for("v0.2.0", "x64", &assets).unwrap().name, "notchee-v0.2.0-windows-x64-setup.exe");
+        assert_eq!(installer_for("v0.2.0", "arm64", &assets).unwrap().name, "notchee-v0.2.0-windows-arm64-setup.exe");
+        assert!(installer_for("v0.2.0", "x64", &assets[..2]).is_none(), "needs SHA256SUMS");
+        let untrusted = vec![
+            Asset {
+                name: "notchee-v0.2.0-windows-x64-setup.exe".into(),
+                browser_download_url: "https://evil.example.com/setup.exe".into(),
+            },
+            assets[2].clone(),
+        ];
+        assert!(installer_for("v0.2.0", "x64", &untrusted).is_none());
+    }
+
+    #[test]
+    fn parses_https_urls_and_trusts_only_github_hosts() {
+        assert_eq!(
+            parse_https_url("https://objects.githubusercontent.com/path/to/file?x=1"),
+            Some(("objects.githubusercontent.com", 443, "/path/to/file?x=1"))
+        );
+        assert_eq!(parse_https_url("https://github.com:8443/a"), Some(("github.com", 8443, "/a")));
+        assert_eq!(parse_https_url("http://github.com/a"), None);
+        assert_eq!(parse_https_url("https://user@github.com/a"), None);
+        assert_eq!(parse_https_url("https://github.com/a\r\n"), None);
+        assert!(is_trusted_download_host("github.com"));
+        assert!(is_trusted_download_host("API.GitHub.COM"));
+        assert!(is_trusted_download_host("objects.githubusercontent.com"));
+        assert!(is_trusted_download_host("release-assets.githubusercontent.com"));
+        assert!(!is_trusted_download_host("githubusercontent.com"));
+        assert!(!is_trusted_download_host("evilgithub.com"));
+        assert!(!is_trusted_download_host("evil.githubusercontent.com.attacker.test"));
+    }
+
+    #[test]
+    fn reads_sha256_sums_and_round_trips_hex() {
+        let digest = [0xabu8; 32];
+        let hex = hex_encode(&digest);
+        assert_eq!(hex_decode(&hex), Some(digest));
+        assert_eq!(hex_decode(&hex.to_uppercase()), Some(digest));
+        assert_eq!(hex_decode("abcd"), None);
+        let sums = format!(
+            "0000000000000000000000000000000000000000000000000000000000000000  other.exe\r\n\
+             {hex} *./notchee-v0.2.0-windows-x64-setup.exe\r\n\
+             nothex  bad.exe\n"
+        );
+        assert_eq!(checksum_for(&sums, "notchee-v0.2.0-windows-x64-setup.exe"), Some(digest));
+        assert_eq!(checksum_for(&sums, "bad.exe"), None);
+        assert_eq!(checksum_for(&sums, "missing.exe"), None);
+    }
+
+    #[test]
+    fn staged_round_trips_and_checks_freshness() {
+        let staged = Staged {
+            tag: "v0.2.0".into(),
+            channel: Channel::Stable,
+            url: "https://github.com/o/r/releases/tag/v0.2.0".into(),
+            installer: "notchee-v0.2.0-windows-x64-setup.exe".into(),
+            sha256: "aa".repeat(32),
+        };
+        assert_eq!(Staged::parse(&staged.to_json().unwrap()), Some(staged.clone()));
+        assert_eq!(staged.in_place(), Channel::current() == Channel::Stable);
+        assert!(is_newer(Channel::Stable, "v0.2.0", "0.1.1", None));
+        assert!(!is_newer(Channel::Stable, "v0.1.1", "0.1.1", None));
+        assert!(is_newer(Channel::Nightly, "nightly-20261209-0300", "0.1.1", Some("20261208-0300")));
+        assert!(!is_newer(Channel::Nightly, "nightly-20261209-0300", "0.1.1", None));
     }
 }

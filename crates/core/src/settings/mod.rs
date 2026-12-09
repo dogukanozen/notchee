@@ -56,7 +56,7 @@ pub fn default_file() -> String {
         media::DEFAULT,
         pill::DEFAULT,
         usage::DEFAULT,
-        notices::DEFAULT,
+        notices::default_text(),
         pages::DEFAULT,
         shortcuts::DEFAULT,
         appearance::DEFAULT,
