@@ -20,8 +20,8 @@ away and it folds back. It is written in Rust on the Windows compositor, so anim
 app is busy, and it does almost nothing while it waits: [about 0.3% of one CPU core and 32 MB of memory](#performance).
 
 > [!NOTE]
-> Notchee is in early development. There is no stable release yet; you can try a [Nightly build](#install) or
-> [build it from source](#build-from-source).
+> Notchee is in early development. Get it from the [Microsoft Store](#install), try a [Nightly build](#install)
+> or [build it from source](#build-from-source).
 
 ## Features
 
@@ -125,8 +125,9 @@ Where Notchee's CPU goes:
 
 Official builds come only from the channels listed here; a build from anywhere else is not from this project.
 
-- **Stable:** not released yet. It will come from the Microsoft Store, which installs and updates it, and as an
-  installer under [Releases](https://github.com/dogukanozen/notchee/releases).
+- **Stable:** from the [Microsoft Store](https://apps.microsoft.com/detail/9PGRNLJQQZZ7), which installs and
+  updates it, or as an installer from the [latest release](https://github.com/dogukanozen/notchee/releases/latest):
+  `notchee-v…-windows-x64-setup.exe` (`arm64` for Arm PCs).
 - **Nightly:** built from `main` every night it has changed, as a
   [pre-release](https://github.com/dogukanozen/notchee/releases). Nightly builds can break. Download
   `notchee-nightly-…-windows-x64-setup.exe` (`arm64` for Arm PCs) and run it.
