@@ -1,5 +1,6 @@
 //! start with Windows: a `Run` entry named after the channel without a package, the manifest's `StartupTask` inside
-//! one. The settings app sits next to the island in both, so both read and write the same entry.
+//! one. Windows shows a package's startup task only to the app that declares it, the island; the settings app
+//! reaches it by running the island with [`ARG`].
 
 use notchee_core::channel::Channel;
 use windows::ApplicationModel::{StartupTask, StartupTaskState};
@@ -9,6 +10,9 @@ use windows::core::*;
 use crate::package;
 
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
+
+/// `notchee.exe --startup [on|off]`: the island turns the startup task on or off, then exits with 1 when it is on.
+pub const ARG: &str = "--startup";
 
 fn command() -> Option<String> {
     std::env::current_exe().ok().map(|p| format!("\"{}\"", p.with_file_name("notchee.exe").display()))
@@ -21,9 +25,7 @@ fn entry() -> HSTRING {
 /// an entry pointing to another build counts as off.
 pub fn enabled() -> bool {
     if package::packaged() {
-        return task()
-            .and_then(|t| t.State())
-            .is_ok_and(|s| matches!(s, StartupTaskState::Enabled | StartupTaskState::EnabledByPolicy));
+        return through_island(None);
     }
     let mut buf = [0u16; 1024];
     let mut len = size_of_val(&buf) as u32;
@@ -48,11 +50,7 @@ pub fn enabled() -> bool {
 
 pub fn set(on: bool) {
     if package::packaged() {
-        // a task the user turned off in Task Manager can't be turned back on from here; `enabled` then stays false.
-        let r = task().and_then(|t| if on { t.RequestEnableAsync()?.join().map(|_| ()) } else { t.Disable() });
-        if let Err(e) = r {
-            eprintln!("[Startup] start with Windows update failed: {e:?}");
-        }
+        through_island(Some(on));
         return;
     }
     let name = entry();
@@ -75,6 +73,41 @@ pub fn set(on: bool) {
     };
     if r.is_err() {
         eprintln!("[Startup] start with Windows update failed: {r:?}");
+    }
+}
+
+/// the island's side of [`ARG`]: the exit code for `notchee.exe --startup <arg>`.
+pub fn answer(arg: Option<&str>) -> i32 {
+    // a task the user turned off in Task Manager can't be turned back on from here; it then answers off.
+    let r = match arg {
+        Some("on") => task().and_then(|t| t.RequestEnableAsync()?.join().map(|_| ())),
+        Some("off") => task().and_then(|t| t.Disable()),
+        _ => Ok(()),
+    };
+    if let Err(e) = r {
+        eprintln!("[Startup] start with Windows update failed: {e:?}");
+    }
+    let on = task()
+        .and_then(|t| t.State())
+        .is_ok_and(|s| matches!(s, StartupTaskState::Enabled | StartupTaskState::EnabledByPolicy));
+    i32::from(on)
+}
+
+fn island_args(on: Option<bool>) -> Vec<&'static str> {
+    let mut args = vec![ARG];
+    args.extend(on.map(|on| if on { "on" } else { "off" }));
+    args
+}
+
+/// runs the island through the package's alias, which starts it as the island's app; true when it answers on.
+fn through_island(on: Option<bool>) -> bool {
+    let Some(exe) = package::own_island_alias() else { return false };
+    match std::process::Command::new(exe).args(island_args(on)).status() {
+        Ok(s) => s.code() == Some(1),
+        Err(e) => {
+            eprintln!("[Startup] can't run the island: {e}");
+            false
+        }
     }
 }
 
@@ -103,5 +136,17 @@ mod tests {
     #[test]
     fn the_entry_is_named_after_the_channel() {
         assert_eq!(entry(), Channel::current().name());
+    }
+
+    #[test]
+    fn the_settings_app_asks_the_island_to_read_or_switch_the_task() {
+        assert_eq!(island_args(None), [ARG]);
+        assert_eq!(island_args(Some(true)), [ARG, "on"]);
+        assert_eq!(island_args(Some(false)), [ARG, "off"]);
+    }
+
+    #[test]
+    fn without_a_package_the_island_answers_off() {
+        assert_eq!(answer(None), 0);
     }
 }

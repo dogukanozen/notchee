@@ -22,6 +22,9 @@ fn main() -> Result<()> {
             }
             return Ok(());
         }
+        Some(notchee_win::startup::ARG) => {
+            std::process::exit(notchee_win::startup::answer(std::env::args().nth(2).as_deref()));
+        }
         _ => {}
     }
     // SAFETY: called once at startup before any window exists.

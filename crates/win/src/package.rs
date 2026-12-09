@@ -92,6 +92,13 @@ pub fn island_command() -> Option<PathBuf> {
     std::env::current_exe().ok().map(|p| p.with_file_name(ALIAS))
 }
 
+/// the island's alias in this package's own folder; the shared one goes to whichever package took `notchee.exe` last.
+pub fn own_island_alias() -> Option<PathBuf> {
+    let family = family_name()?;
+    std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join("Microsoft").join("WindowsApps").join(family).join(ALIAS))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -101,6 +108,7 @@ mod tests {
         assert!(!packaged());
         assert!(local_state().is_none());
         assert!(activate(SETTINGS_APP, "").is_err());
+        assert!(own_island_alias().is_none());
     }
 
     #[test]
