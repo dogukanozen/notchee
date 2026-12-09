@@ -2076,7 +2076,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "notchee"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "embed-resource",
  "notchee-core",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "notchee-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "intl_pluralrules",
  "proptest",
@@ -2103,7 +2103,7 @@ dependencies = [
 
 [[package]]
 name = "notchee-settings"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "notchee-core",
@@ -2118,7 +2118,7 @@ dependencies = [
 
 [[package]]
 name = "notchee-win"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "notchee-core",
  "windows",
