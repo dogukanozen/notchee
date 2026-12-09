@@ -23,6 +23,7 @@ pub mod startup;
 pub mod system;
 pub mod theme;
 pub mod tools;
+pub mod tray;
 pub mod update;
 pub mod usage;
 pub mod volume;
