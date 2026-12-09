@@ -11,6 +11,12 @@ screen, out of the way until your mouse goes there.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](#license)
 ![Windows 10 1809+ and 11](https://img.shields.io/badge/Windows-10%201809%2B%20%7C%2011-0078D4)
 
+<a href="https://apps.microsoft.com/detail/9PGRNLJQQZZ7"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/store-badge-light.svg"><img src="docs/images/store-badge-dark.svg" height="48" alt="Download from the Microsoft Store"></picture></a>
+&ensp;
+<a href="https://github.com/dogukanozen/notchee/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/github-badge-light.svg"><img src="docs/images/github-badge-dark.svg" height="48" alt="Download from GitHub Releases"></picture></a>
+
+<sub>Want the newest changes? Try a <a href="#install">Nightly build</a>.</sub>
+
 <img src="docs/images/media.png" width="100%" alt="The open island under the top edge of the screen, showing the song that is playing with its progress, playback controls, a volume slider and three app shortcuts">
 
 </div>
@@ -20,8 +26,7 @@ away and it folds back. It is written in Rust on the Windows compositor, so anim
 app is busy, and it does almost nothing while it waits: [about 0.3% of one CPU core and 32 MB of memory](#performance).
 
 > [!NOTE]
-> Notchee is in early development. Get it from the [Microsoft Store](#install), try a [Nightly build](#install)
-> or [build it from source](#build-from-source).
+> Notchee is in early development. You can also [build it from source](#build-from-source).
 
 ## Features
 
