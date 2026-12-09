@@ -76,7 +76,9 @@ jobs:
     needs: release
     runs-on: windows-latest
     timeout-minutes: 30
-    environment: store
+    environment:
+      name: store
+      url: https://apps.microsoft.com/detail/${{ vars.MSSTORE_PRODUCT_ID }}
     permissions: {}
     env:
       PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}

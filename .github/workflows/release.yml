@@ -230,7 +230,9 @@ jobs:
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: release
+    environment:
+      name: release
+      deployment: false # only reads the key; a version commit is not a deployment
     permissions:
       contents: read
     steps:
