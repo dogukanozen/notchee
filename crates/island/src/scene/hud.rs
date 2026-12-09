@@ -58,7 +58,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] volume indicator draw failed: {e}");
+            notchee_win::report!("[Render] volume indicator draw failed: {e}");
         }
         self.hud.hud_dirty = false;
     }

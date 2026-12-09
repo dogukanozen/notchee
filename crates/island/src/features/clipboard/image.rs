@@ -123,7 +123,7 @@ pub fn decode(bytes: Vec<u8>) -> Option<Image> {
             thumb: Thumb { width: tw, height: th, bgra },
         }))
     })();
-    r.inspect_err(|e| eprintln!("[Clipboard] image decode failed: {e}")).ok().flatten()
+    r.inspect_err(|e| notchee_win::report!("[Clipboard] image decode failed: {e}")).ok().flatten()
 }
 
 /// DIB alpha is unreliable, so 24-bit is stored.
@@ -165,7 +165,7 @@ pub fn from_dib(dib: &[u8]) -> Option<Image> {
         };
         encode_png(&wic, &conv.cast()?, GUID_WICPixelFormat24bppBGR)
     })();
-    decode(png.inspect_err(|e| eprintln!("[Clipboard] image to PNG conversion failed: {e}")).ok()?)
+    decode(png.inspect_err(|e| notchee_win::report!("[Clipboard] image to PNG conversion failed: {e}")).ok()?)
 }
 
 fn encode_png(wic: &IWICImagingFactory, source: &IWICBitmapSource, mut format: GUID) -> Result<Vec<u8>> {
@@ -216,7 +216,7 @@ pub fn to_dib(png: &[u8]) -> Option<Vec<u8>> {
         }
         Ok(dib)
     })();
-    r.inspect_err(|e| eprintln!("[Clipboard] image clipboard preparation failed: {e}")).ok()
+    r.inspect_err(|e| notchee_win::report!("[Clipboard] image clipboard preparation failed: {e}")).ok()
 }
 
 #[cfg(test)]

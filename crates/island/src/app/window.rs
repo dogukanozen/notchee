@@ -144,7 +144,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             if !router::timer(hwnd, wparam.0) {
                 // nobody owns it, so it would fire forever.
                 notchee_win::window::kill_timer(hwnd, wparam.0);
-                eprintln!("[Shell] unclaimed timer {:#x} stopped", wparam.0);
+                notchee_win::report!("[Shell] unclaimed timer {:#x} stopped", wparam.0);
             }
             LRESULT(0)
         }

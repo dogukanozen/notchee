@@ -118,7 +118,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] heading draw failed: {e}");
+            notchee_win::report!("[Render] heading draw failed: {e}");
         }
     }
 
@@ -157,7 +157,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] tools draw failed: {e}");
+            notchee_win::report!("[Render] tools draw failed: {e}");
         }
     }
 
@@ -233,7 +233,7 @@ impl Scene {
         );
         let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(h!("Page"), &a));
         if let Err(e) = r {
-            eprintln!("[Render] page transition failed to start: {e}");
+            notchee_win::report!("[Render] page transition failed to start: {e}");
         }
         let _ = self.progress(Instant::now());
         self.sync_meter();

@@ -200,8 +200,10 @@ These are the invariants reviewers check. Breaking one needs a measured reason i
   tests are always English.
 - Numbers and percentages are formatted through `i18n` (`percent`, `decimal`), never with `format!("{p}%")`.
 - Text width depends on the language: measure, don't assume.
-- There is no log file. Error lines go to the debug console as tagged `eprintln!("[Tag] …")` and never contain
-  user content (song titles, clipboard text, file paths, window titles). In hot paths, print only changes.
+- Error lines go through `notchee_win::report!("[Tag] …")`: the debug console, and `notchee.log` next to the
+  settings file, which a build without a console would otherwise lose. The file moves to `notchee.old.log` past
+  256 KB, a panic leaves its message there, and About → Error log shows it. Lines never contain user content (song
+  titles, clipboard text, file paths, window titles). In hot paths, report only changes.
 
 ### Other apps' data
 

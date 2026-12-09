@@ -72,7 +72,7 @@ pub fn set(on: bool) {
         }
     };
     if r.is_err() {
-        eprintln!("[Startup] start with Windows update failed: {r:?}");
+        crate::report!("[Startup] start with Windows update failed: {r:?}");
     }
 }
 
@@ -85,7 +85,7 @@ pub fn answer(arg: Option<&str>) -> i32 {
         _ => Ok(()),
     };
     if let Err(e) = r {
-        eprintln!("[Startup] start with Windows update failed: {e:?}");
+        crate::report!("[Startup] start with Windows update failed: {e:?}");
     }
     let on = task()
         .and_then(|t| t.State())
@@ -105,7 +105,7 @@ fn through_island(on: Option<bool>) -> bool {
     match std::process::Command::new(exe).args(island_args(on)).status() {
         Ok(s) => s.code() == Some(1),
         Err(e) => {
-            eprintln!("[Startup] can't run the island: {e}");
+            crate::report!("[Startup] can't run the island: {e}");
             false
         }
     }

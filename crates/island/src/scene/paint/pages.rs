@@ -43,8 +43,10 @@ impl Painter {
                         },
                     )
                 };
-                self.clips
-                    .insert(image.hash, bmp.inspect_err(|e| eprintln!("[Render] thumbnail setup failed: {e}")).ok());
+                self.clips.insert(
+                    image.hash,
+                    bmp.inspect_err(|e| notchee_win::report!("[Render] thumbnail setup failed: {e}")).ok(),
+                );
             }
         }
     }

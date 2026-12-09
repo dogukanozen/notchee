@@ -243,7 +243,7 @@ impl Scene {
             Ok(())
         })();
         if let Err(e) = r {
-            eprintln!("[Render] song title width failed: {e}");
+            notchee_win::report!("[Render] song title width failed: {e}");
         }
         for i in 0..self.pill.views.len() {
             let part = self.pill.views[i].part;
@@ -264,7 +264,7 @@ impl Scene {
             if self.island.mirror.mode() == Mode::Collapsed
                 && let Err(e) = self.animate(Mode::Collapsed, now)
             {
-                eprintln!("[Render] animation failed to start: {e}");
+                notchee_win::report!("[Render] animation failed to start: {e}");
             }
         }
         self.update_pill();
@@ -286,7 +286,7 @@ impl Scene {
             Ok(())
         };
         if let Err(e) = r {
-            eprintln!("[Render] pill part move failed: {e}");
+            notchee_win::report!("[Render] pill part move failed: {e}");
         }
     }
 
@@ -298,7 +298,7 @@ impl Scene {
             self.props.StartAnimation(&prop, &a)
         });
         if let Err(e) = r {
-            eprintln!("[Render] pill part fade failed: {e}");
+            notchee_win::report!("[Render] pill part fade failed: {e}");
         }
     }
 
@@ -316,7 +316,7 @@ impl Scene {
             let value = shown.map(|(_, left)| self.painter.usage_shown(tool, left));
             let ring = value.map(|v| TimerRing { share: f32::from(v) / 100.0, empties_in: None });
             if let Err(e) = self.pill.rings[i].arc.show(&self.compositor, ring, now) {
-                eprintln!("[Render] {} ring failed: {e}", tool.name());
+                notchee_win::report!("[Render] {} ring failed: {e}", tool.name());
             }
             if self.pill.rings[i].text.is_some() && self.pill.rings[i].drawn != value {
                 self.pill.rings[i].drawn = value;
@@ -344,7 +344,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] usage percent draw failed: {e}");
+            notchee_win::report!("[Render] usage percent draw failed: {e}");
         }
     }
 
@@ -384,7 +384,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] song title draw failed: {e}");
+            notchee_win::report!("[Render] song title draw failed: {e}");
         }
     }
 
@@ -448,7 +448,7 @@ impl Scene {
             Ok(())
         })();
         if let Err(e) = r {
-            eprintln!("[Render] bars animation failed: {e}");
+            notchee_win::report!("[Render] bars animation failed: {e}");
         }
     }
 
@@ -486,7 +486,7 @@ impl Scene {
         let samples = if on { ramp(0.0, 1.0, PILL_FADE_IN) } else { ramp(1.0, 0.0, PILL_FADE_OUT) };
         let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(h!("Live"), &a));
         if let Err(e) = r {
-            eprintln!("[Render] pill content animation failed: {e}");
+            notchee_win::report!("[Render] pill content animation failed: {e}");
         }
     }
 
@@ -498,7 +498,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] pill cover draw failed: {e}");
+            notchee_win::report!("[Render] pill cover draw failed: {e}");
         }
     }
 }

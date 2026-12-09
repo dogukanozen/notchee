@@ -19,7 +19,7 @@ pub fn open(app: &str) {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         let r = ShellExecuteW(None, w!("open"), &HSTRING::from(&target), None, None, SW_SHOWNORMAL);
         if r.0 as isize <= 32 {
-            eprintln!("[Shortcut] shortcut failed to open ({}): {}", shown(&target), r.0 as isize);
+            notchee_win::report!("[Shortcut] shortcut failed to open ({}): {}", shown(&target), r.0 as isize);
         }
     });
 }

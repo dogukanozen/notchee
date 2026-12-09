@@ -287,8 +287,10 @@ fn to_bitmap(dc: &ID2D1DeviceContext, hbmp: windows::Win32::Graphics::Gdi::HBITM
     unsafe {
         let _ = DeleteObject(hbmp.into());
     }
-    bmp.inspect_err(|e| eprintln!("[Render] icon conversion failed ({}): {e}", crate::features::shortcut::shown(app)))
-        .ok()
+    bmp.inspect_err(|e| {
+        notchee_win::report!("[Render] icon conversion failed ({}): {e}", crate::features::shortcut::shown(app))
+    })
+    .ok()
 }
 
 impl Painter {

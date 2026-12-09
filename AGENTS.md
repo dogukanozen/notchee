@@ -56,9 +56,10 @@ HTML/CSS/JS in `ui/`. UI text lives in `locales/<tag>/<area>.json`.
   strings. Add the Turkish (`locales/tr`) value too when you can; missing values fall back to English.
 - **Settings:** a new field goes into its table file in `crates/core/src/settings/` with its commented default
   text and a test. Unknown fields must stay ignored and broken files must keep the previous settings.
-- **There is no log file.** Errors go to the debug console as tagged `eprintln!("[Tag] …")` lines, which never
-  contain user content (titles, clipboard, paths, window titles) or tokens. Measurement modes (`dev` feature)
-  print their numbers to the console.
+- **Errors only, through `report!("[Tag] …")`.** It prints to the debug console and appends to `notchee.log` next to
+  the settings file (capped, one older file kept, never sent anywhere). Lines never contain user content (titles,
+  clipboard, paths, window titles) or tokens, and nothing is logged only to say what happened. Measurement modes
+  (`dev` feature) print their numbers to the console with `println!`/`eprintln!`.
 - **Other apps' files are read only for features the user turned on**, and only Notchee's own entries are ever
   written. Never refresh, store or log a token.
 - **No new dependencies** without a stated reason; prefer what the workspace already uses.

@@ -38,7 +38,7 @@ pub fn available() -> Option<Release> {
 pub fn open() {
     let Some(found) = available() else { return };
     if let Err(e) = std::process::Command::new("explorer.exe").arg(&found.url).spawn() {
-        eprintln!("[Update] release page failed to open: {e}");
+        notchee_win::report!("[Update] release page failed to open: {e}");
     }
 }
 
@@ -61,7 +61,7 @@ fn check(hwnd: HWND) {
                 FOUND_NONE
             }
             Err(e) => {
-                eprintln!("[Update] check failed: {e}");
+                notchee_win::report!("[Update] check failed: {e}");
                 FAILED
             }
         };
@@ -94,7 +94,7 @@ fn first_time(tag: &str) -> bool {
         return false;
     }
     if let Err(e) = std::fs::write(&file, tag) {
-        eprintln!("[Update] announced release write failed: {e}");
+        notchee_win::report!("[Update] announced release write failed: {e}");
     }
     true
 }

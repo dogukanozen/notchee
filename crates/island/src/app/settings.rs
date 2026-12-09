@@ -35,7 +35,7 @@ fn launch(app: &App, args: &[&str]) {
         App::Beside(exe) => std::process::Command::new(exe).args(args).spawn().map(|_| ()).map_err(|e| e.to_string()),
     };
     if let Err(e) = r {
-        eprintln!("[Settings] settings app failed to open: {e}");
+        notchee_win::report!("[Settings] settings app failed to open: {e}");
     }
 }
 
@@ -54,7 +54,7 @@ pub fn start(hwnd: HWND) {
     if first_run {
         let _ = std::fs::create_dir_all(file.parent().unwrap());
         if let Err(e) = std::fs::write(&file, default_file()) {
-            eprintln!("[Settings] settings file write failed: {e}");
+            notchee_win::report!("[Settings] settings file write failed: {e}");
         }
     }
     load(&file);
@@ -73,7 +73,7 @@ fn load(file: &PathBuf) -> bool {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("[Settings] settings file read failed: {e}");
+            notchee_win::report!("[Settings] settings file read failed: {e}");
             return false;
         }
     };
@@ -85,7 +85,7 @@ fn load(file: &PathBuf) -> bool {
             changed
         }
         Err(e) => {
-            eprintln!("[Settings] settings file is broken, keeping the previous settings: {e}");
+            notchee_win::report!("[Settings] settings file is broken, keeping the previous settings: {e}");
             false
         }
     }

@@ -13,7 +13,7 @@ pub fn register(hwnd: HWND) {
         // SAFETY: hwnd is the island window and guid is a local that outlives the call.
         if let Err(e) = unsafe { RegisterPowerSettingNotification(HANDLE(hwnd.0), &guid, DEVICE_NOTIFY_WINDOW_HANDLE) }
         {
-            eprintln!("[Power] power notification unavailable: {e}");
+            notchee_win::report!("[Power] power notification unavailable: {e}");
         }
     }
 }

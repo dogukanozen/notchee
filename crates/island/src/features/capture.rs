@@ -33,12 +33,12 @@ fn spawn(hwnd: HWND) {
     let raw = hwnd.0 as isize;
     std::thread::spawn(move || {
         if let Err(e) = watch_mic(HWND(raw as _)) {
-            eprintln!("[Capture] microphone watch failed: {e}");
+            notchee_win::report!("[Capture] microphone watch failed: {e}");
         }
     });
     std::thread::spawn(move || {
         if let Err(e) = watch_camera(HWND(raw as _)) {
-            eprintln!("[Capture] camera watch failed: {e}");
+            notchee_win::report!("[Capture] camera watch failed: {e}");
         }
     });
 }
@@ -151,7 +151,7 @@ fn watch_mic(hwnd: HWND) -> Result<()> {
             }
         }
         let apps = read_mic(&devices, &tx, &mut managers, &mut sessions).unwrap_or_else(|e| {
-            eprintln!("[Capture] microphone sessions can't be read: {e}");
+            notchee_win::report!("[Capture] microphone sessions can't be read: {e}");
             Vec::new()
         });
         publish(hwnd, |c| c.mic = apps);

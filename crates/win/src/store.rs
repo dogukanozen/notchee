@@ -42,7 +42,7 @@ pub fn adopt() {
         return;
     }
     if let Err(e) = std::fs::copy(&earlier, &file) {
-        eprintln!("[Settings] earlier settings copy failed: {e}");
+        crate::report!("[Settings] earlier settings copy failed: {e}");
     }
 }
 
@@ -61,7 +61,7 @@ pub fn watch(changed: impl Fn() + Send + 'static) {
         let filter = FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME;
         // SAFETY: dir is a nul-terminated string that outlives the call.
         let Ok(handle) = (unsafe { FindFirstChangeNotificationW(&dir, false, filter) }) else {
-            eprintln!("[Settings] can't watch the settings folder");
+            crate::report!("[Settings] can't watch the settings folder");
             return;
         };
         loop {

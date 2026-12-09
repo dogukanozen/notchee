@@ -118,7 +118,7 @@ impl Scene {
         let samples = p.open.steer(0.0, mix::CLOSE_SPRING, Instant::now());
         let r = keyframes(&self.compositor, &samples).and_then(|a| p.props.StartAnimation(h!("Open"), &a));
         if let Err(e) = r {
-            eprintln!("[Render] mixer close failed: {e}");
+            notchee_win::report!("[Render] mixer close failed: {e}");
         }
         // SAFETY: releasing capture has no preconditions; a closed previous window makes the call fail harmlessly.
         unsafe {
@@ -139,7 +139,7 @@ impl Scene {
         let samples = self.mixer.motion.steer(on as u8 as f32, STRIP_SPRING, Instant::now());
         let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(h!("Mixer"), &a));
         if let Err(e) = r {
-            eprintln!("[Render] mixer marker failed: {e}");
+            notchee_win::report!("[Render] mixer marker failed: {e}");
         }
         self.redraw_content();
     }
@@ -166,7 +166,7 @@ impl Scene {
             self.mixer.first = 0;
             match self.open_popup() {
                 Ok(p) => self.mixer.popup = Some(p),
-                Err(e) => return eprintln!("[Render] mixer failed to open: {e}"),
+                Err(e) => return notchee_win::report!("[Render] mixer failed to open: {e}"),
             }
             self.lit_mixer(true);
             self.show_rows(false);
@@ -303,7 +303,7 @@ impl Scene {
             let _ = ShowWindow(hwnd, SW_SHOW);
             // the click on the island grants foreground rights; without them an outside click can't close it.
             if !SetForegroundWindow(hwnd).as_bool() {
-                eprintln!("[Render] mixer couldn't come to the front");
+                notchee_win::report!("[Render] mixer couldn't come to the front");
             }
         }
         Ok(p)
@@ -346,7 +346,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] mixer draw failed: {e}");
+            notchee_win::report!("[Render] mixer draw failed: {e}");
         }
     }
 
@@ -525,7 +525,7 @@ impl Scene {
             let r = keyframes(&self.compositor, &samples)
                 .and_then(|a| p.props.StartAnimation(&HSTRING::from(format!("MixHover{i}")), &a));
             if let Err(e) = r {
-                eprintln!("[Render] bar animation failed: {e}");
+                notchee_win::report!("[Render] bar animation failed: {e}");
             }
         }
     }
@@ -566,7 +566,7 @@ impl Popup {
             }
         });
         if let Err(e) = r {
-            eprintln!("[Render] mixer fill update failed: {e}");
+            notchee_win::report!("[Render] mixer fill update failed: {e}");
         }
     }
 }

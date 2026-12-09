@@ -77,7 +77,7 @@ pub fn renew(why: &'static str) {
 pub fn register(hwnd: HWND) {
     // SAFETY: hwnd is the island window, unregistered when it is destroyed.
     if let Err(e) = unsafe { WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) } {
-        eprintln!("[Media] session notification unavailable: {e}");
+        notchee_win::report!("[Media] session notification unavailable: {e}");
     }
 }
 
@@ -85,7 +85,7 @@ pub fn spawn(hwnd: HWND) {
     let raw = hwnd.0 as isize;
     let _ = std::thread::Builder::new().name("media".into()).spawn(move || {
         if let Err(e) = run(raw) {
-            eprintln!("[Media] media source failed to open: {e}");
+            notchee_win::report!("[Media] media source failed to open: {e}");
         }
     });
 }
@@ -187,7 +187,7 @@ impl Worker {
         let fresh = match Manager::RequestAsync().and_then(|op| op.join()) {
             Ok(m) => m,
             Err(e) => {
-                eprintln!("[Media] media manager renew failed ({why}): {e}");
+                notchee_win::report!("[Media] media manager renew failed ({why}): {e}");
                 return None;
             }
         };
@@ -199,11 +199,11 @@ impl Worker {
         let tokens = match listen(&fresh, &self.tx) {
             Ok(t) => t,
             Err(e) => {
-                eprintln!("[Media] media manager renew failed ({why}): {e}");
+                notchee_win::report!("[Media] media manager renew failed ({why}): {e}");
                 return None;
             }
         };
-        eprintln!(
+        notchee_win::report!(
             "[Media] media manager stale ({why}): {} sessions, playing {} -> {} sessions, playing {}",
             held.len(),
             playing_keys(&held),
@@ -249,7 +249,7 @@ impl Worker {
         };
         if let Command::Seek(progress) = c {
             if !seek(&op, progress).is_ok_and(|ok| ok) {
-                eprintln!("[Media] seek failed");
+                notchee_win::report!("[Media] seek failed");
                 // the island assumed the new position; snap back to the real one.
                 return Some(latest());
             }
@@ -261,7 +261,7 @@ impl Worker {
             _ => op.TrySkipPreviousAsync(),
         };
         if let Err(e) = op.and_then(|op| op.join()) {
-            eprintln!("[Media] media command {c:?} failed: {e}");
+            notchee_win::report!("[Media] media command {c:?} failed: {e}");
         }
         None
     }
@@ -332,7 +332,7 @@ fn rehook(mgr: &Manager, hooked: &mut Vec<Hooked>, tx: &Sender<Msg>) {
         })();
         match tokens {
             Ok(tokens) => hooked.push(Hooked { identity: id, session: s, tokens }),
-            Err(e) => eprintln!("[Media] session listen failed ({}): {e}", app_id(&s)),
+            Err(e) => notchee_win::report!("[Media] session listen failed ({}): {e}", app_id(&s)),
         }
     }
 }

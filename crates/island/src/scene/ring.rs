@@ -92,7 +92,7 @@ impl Scene {
         match self.pill.timer.show(&self.compositor, ring, now) {
             Ok(false) => return,
             Ok(true) => {}
-            Err(e) => eprintln!("[Render] timer ring failed: {e}"),
+            Err(e) => notchee_win::report!("[Render] timer ring failed: {e}"),
         }
         self.replan(now);
     }
@@ -107,7 +107,7 @@ impl Scene {
             if in_view { ring } else { TimerRing { empties_in: None, ..ring } }
         });
         if let Err(e) = self.tools.timer_arc.show(&self.compositor, ring, now) {
-            eprintln!("[Render] timer page ring failed: {e}");
+            notchee_win::report!("[Render] timer page ring failed: {e}");
         }
     }
 }

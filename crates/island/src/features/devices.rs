@@ -40,7 +40,7 @@ pub fn spawn(hwnd: HWND) {
     let raw = hwnd.0 as isize;
     let _ = std::thread::Builder::new().name("devices".into()).spawn(move || {
         if let Err(e) = run(raw) {
-            eprintln!("[BT] can't watch Bluetooth: {e}");
+            notchee_win::report!("[BT] can't watch Bluetooth: {e}");
         }
     });
 }

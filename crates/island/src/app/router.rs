@@ -20,7 +20,7 @@ thread_local! {
 pub fn on(msg: u32, handler: Handler) {
     MESSAGES.with_borrow_mut(|m| {
         if msg >= WM_APP && m.iter().any(|(id, _)| *id == msg) {
-            eprintln!("[Shell] message {msg:#x} claimed twice; rename one of the two");
+            notchee_win::report!("[Shell] message {msg:#x} claimed twice; rename one of the two");
             debug_assert!(false, "message {msg:#x} claimed twice");
         }
         m.push((msg, handler));
@@ -30,7 +30,7 @@ pub fn on(msg: u32, handler: Handler) {
 pub fn on_timer(id: usize, handler: TimerHandler) {
     TIMERS.with_borrow_mut(|t| {
         if t.iter().any(|(i, _)| *i == id) {
-            eprintln!("[Shell] timer {id:#x} claimed twice; rename one of the two");
+            notchee_win::report!("[Shell] timer {id:#x} claimed twice; rename one of the two");
             debug_assert!(false, "timer {id:#x} claimed twice");
         }
         t.push((id, handler));

@@ -178,7 +178,7 @@ impl Scene {
         for (name, samples) in moves {
             let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(&HSTRING::from(&name), &a));
             if let Err(e) = r {
-                eprintln!("[Render] {name} animation failed: {e}");
+                notchee_win::report!("[Render] {name} animation failed: {e}");
             }
         }
     }
@@ -191,7 +191,7 @@ impl Scene {
             }
             crate::features::media::command(Command::Seek(at));
             if let Err(e) = self.progress(now) {
-                eprintln!("[Render] progress update failed: {e}");
+                notchee_win::report!("[Render] progress update failed: {e}");
             }
         } else if self.gauges.dragging.take().is_none() {
             return false;

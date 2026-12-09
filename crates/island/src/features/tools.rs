@@ -201,7 +201,7 @@ pub fn begin_entry(hwnd: HWND) {
     }
     // SAFETY: hwnd is the island window.
     if !unsafe { SetForegroundWindow(hwnd) }.as_bool() {
-        eprintln!("[Tools] time entry couldn't come to the front");
+        notchee_win::report!("[Tools] time entry couldn't come to the front");
     }
 }
 pub fn type_digit(c: char) -> bool {

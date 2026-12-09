@@ -21,13 +21,13 @@ pub fn register(hwnd: HWND) {
     // SAFETY: ole is initialized on the window thread before the drop target is registered for the island window.
     unsafe {
         if let Err(e) = OleInitialize(None) {
-            eprintln!("[Shelf] OLE failed to start, file shelf off: {e}");
+            notchee_win::report!("[Shelf] OLE failed to start, file shelf off: {e}");
             return;
         }
         let helper = CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok();
         let target: IDropTarget = Target { hwnd, helper, files: Cell::new(false) }.into();
         if let Err(e) = RegisterDragDrop(hwnd, &target) {
-            eprintln!("[Shelf] file drop failed to start: {e}");
+            notchee_win::report!("[Shelf] file drop failed to start: {e}");
         }
     }
 }
@@ -49,7 +49,7 @@ pub fn drag_out(hwnd: HWND, path: &str) -> bool {
     let data = match data {
         Ok(d) => d,
         Err(e) => {
-            eprintln!("[Shelf] file drag failed: {e}");
+            notchee_win::report!("[Shelf] file drag failed: {e}");
             return false;
         }
     };

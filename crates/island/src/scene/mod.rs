@@ -485,7 +485,7 @@ impl Scene {
             self.body_brush.StartAnimation(h!("Color"), &a)
         });
         if let Err(e) = r {
-            eprintln!("[Render] body color change failed: {e}");
+            notchee_win::report!("[Render] body color change failed: {e}");
         }
         self.painter.set_body(color);
         self.redraw_content();
@@ -581,7 +581,7 @@ impl Scene {
         if self.island.mirror.mode() == before
             && let Err(e) = self.animate(before, now)
         {
-            eprintln!("[Render] animation failed to start: {e}");
+            notchee_win::report!("[Render] animation failed to start: {e}");
         }
     }
 
@@ -589,7 +589,7 @@ impl Scene {
         let samples = self.island.shake.kick(SHAKE_KICK, Instant::now());
         let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(h!("Shake"), &a));
         if let Err(e) = r {
-            eprintln!("[Render] shake failed to start: {e}");
+            notchee_win::report!("[Render] shake failed to start: {e}");
         }
     }
 
@@ -613,7 +613,7 @@ impl Scene {
         for ((name, _), path) in self.island.presence.channels().into_iter().zip(&paths) {
             let r = self.keyframes(path).and_then(|a| self.props.StartAnimation(&HSTRING::from(name), &a));
             if let Err(e) = r {
-                eprintln!("[Render] {name} animation failed: {e}");
+                notchee_win::report!("[Render] {name} animation failed: {e}");
             }
         }
         let duration = path_duration(paths[0].len());

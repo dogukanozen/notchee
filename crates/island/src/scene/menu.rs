@@ -199,7 +199,7 @@ pub fn open(
         let _ = ShowWindow(hwnd, SW_SHOW);
         // the tray click grants foreground rights; without them an outside click can't dismiss the menu.
         if !SetForegroundWindow(hwnd).as_bool() {
-            eprintln!("[Menu] menu couldn't come to the front");
+            notchee_win::report!("[Menu] menu couldn't come to the front");
         }
     }
     Ok(())
@@ -258,7 +258,7 @@ impl Menu {
         let samples = m.steer(target, params, Instant::now());
         let r = keyframes(&self.compositor, &samples).and_then(|a| self.props.StartAnimation(&HSTRING::from(name), &a));
         if let Err(e) = r {
-            eprintln!("[Menu] menu {name} animation failed: {e}");
+            notchee_win::report!("[Menu] menu {name} animation failed: {e}");
         }
         Duration::from_secs_f32(samples.len() as f32 * SAMPLE_STEP)
     }

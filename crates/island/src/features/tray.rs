@@ -108,7 +108,7 @@ pub fn add(hwnd: HWND) {
     // SAFETY: d is a filled NOTIFYICONDATAW for the island window and the icon is destroyed once after the shell copies it.
     unsafe {
         if !Shell_NotifyIconW(NIM_ADD, &d).as_bool() {
-            eprintln!("[Shell] tray icon add failed");
+            notchee_win::report!("[Shell] tray icon add failed");
         }
         let _ = Shell_NotifyIconW(NIM_SETVERSION, &d);
         let _ = DestroyIcon(d.hIcon);
@@ -267,7 +267,7 @@ fn show_menu(hwnd: HWND, mut at: POINT, keyboard: bool) {
     let lines = lines(shell::user_hidden(), &island, locked, update.as_deref());
     let anchor = if keyboard { icon_rect(hwnd, at) } else { RECT { left: at.x, top: at.y, right: at.x, bottom: at.y } };
     if let Some(Err(e)) = with_scene(|s| s.open_menu(anchor, &lines, keyboard)) {
-        eprintln!("[Shell] menu failed to open: {e}");
+        notchee_win::report!("[Shell] menu failed to open: {e}");
     }
 }
 

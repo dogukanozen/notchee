@@ -68,7 +68,7 @@ impl Scene {
                 self.drop_banner(now);
             }
             if let Err(e) = self.animate(want, now) {
-                eprintln!("[Render] animation failed to start: {e}");
+                notchee_win::report!("[Render] animation failed to start: {e}");
             }
         }
     }

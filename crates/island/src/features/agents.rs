@@ -34,7 +34,7 @@ fn spawn(hwnd: HWND) {
     let raw = hwnd.0 as isize;
     let _ = std::thread::Builder::new().name("agents".into()).spawn(move || {
         let Some(dir) = agent::watched() else {
-            eprintln!("[Agent] can't make the inbox folder");
+            notchee_win::report!("[Agent] can't make the inbox folder");
             return;
         };
         // SAFETY: the path is a nul-terminated string that outlives the call.
@@ -43,7 +43,7 @@ fn spawn(hwnd: HWND) {
         } {
             Ok(h) => h,
             Err(e) => {
-                eprintln!("[Agent] can't watch the inbox: {e}");
+                notchee_win::report!("[Agent] can't watch the inbox: {e}");
                 return;
             }
         };
@@ -71,7 +71,7 @@ fn apply(hwnd: HWND, on: bool) {
     }
     let exe = notchee_win::package::island_command().filter(|_| on);
     if let Err(e) = agent::set_hooks(exe.as_deref()) {
-        eprintln!("[Agent] can't update Claude Code's settings: {e}");
+        notchee_win::report!("[Agent] can't update Claude Code's settings: {e}");
     }
     if on {
         agent::clear();

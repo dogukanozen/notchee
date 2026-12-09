@@ -15,7 +15,7 @@ fn data(hwnd: HWND) -> APPBARDATA {
 pub fn register(hwnd: HWND) {
     // SAFETY: data is a filled APPBARDATA for the island window.
     if unsafe { SHAppBarMessage(ABM_NEW, &mut data(hwnd)) } == 0 {
-        eprintln!("[Shell] appbar registration failed; hiding in fullscreen won't work");
+        notchee_win::report!("[Shell] appbar registration failed; hiding in fullscreen won't work");
     }
 }
 

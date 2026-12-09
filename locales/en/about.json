@@ -5,5 +5,7 @@
   "about.tour.show": "Show",
   "about.file": "Settings file",
   "about.folder": "Settings folder",
-  "about.folder.detail": "Your own edits and comments in the file are kept."
+  "about.folder.detail": "Your own edits and comments in the file are kept.",
+  "about.log": "Error log",
+  "about.log.detail": "Stays on this PC. Attach it to a bug report."
 }

@@ -315,7 +315,7 @@ fn relayout_scene(layout: Layout, enter: bool) {
                     }
                     *guard = Some(scene);
                 }
-                Err(e) => eprintln!("[Shell] scene rebuild failed: {e}"),
+                Err(e) => notchee_win::report!("[Shell] scene rebuild failed: {e}"),
             }
         }
     });
@@ -464,7 +464,7 @@ pub fn monitor(n: u32) -> HMONITOR {
     match display::list().into_iter().find(|d| d.number == n) {
         Some(d) => d.handle,
         None => {
-            eprintln!(r"[Shell] \\.\DISPLAY{n} not connected, using the main screen");
+            notchee_win::report!(r"[Shell] \\.\DISPLAY{n} not connected, using the main screen");
             primary
         }
     }
@@ -507,7 +507,7 @@ pub fn relocate(hwnd: HWND) -> bool {
         }
         Ok(None) => false,
         Err(e) => {
-            eprintln!("[Shell] layout failed: {e}");
+            notchee_win::report!("[Shell] layout failed: {e}");
             false
         }
     }

@@ -108,7 +108,7 @@ impl Scene {
             self.props.StopAnimation(h!("Strip")).and_then(|_| self.props.InsertScalar(h!("Strip"), target))
         };
         if let Err(e) = r {
-            eprintln!("[Render] slider switch failed: {e}");
+            notchee_win::report!("[Render] slider switch failed: {e}");
         }
         self.redraw_content();
     }
@@ -143,7 +143,7 @@ impl Scene {
         let animate =
             (visible || self.hud.notices.current() == Some(&notice)) && !first && self.gauges.dragging != Some(gauge);
         if let Err(e) = self.fill(gauge, level.unwrap_or(0.0), now, animate) {
-            eprintln!("[Render] indicator fill update failed: {e}");
+            notchee_win::report!("[Render] indicator fill update failed: {e}");
         }
         self.update_mode(now);
     }
@@ -173,7 +173,7 @@ impl Scene {
         for (name, samples) in moves {
             let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(&HSTRING::from(name), &a));
             if let Err(e) = r {
-                eprintln!("[Render] bar animation failed: {e}");
+                notchee_win::report!("[Render] bar animation failed: {e}");
             }
         }
     }
@@ -228,7 +228,7 @@ impl Scene {
             }
         };
         if let Err(e) = self.fill(gauge, level, now, true) {
-            eprintln!("[Render] indicator fill update failed: {e}");
+            notchee_win::report!("[Render] indicator fill update failed: {e}");
         }
     }
 }

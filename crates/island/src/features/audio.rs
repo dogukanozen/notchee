@@ -112,7 +112,7 @@ pub fn spawn(hwnd: HWND) {
     *TX.lock().unwrap() = Some(tx.clone());
     let _ = std::thread::Builder::new().name("audio".into()).spawn(move || {
         if let Err(e) = run(raw, tx, rx) {
-            eprintln!("[Audio] audio source failed to open: {e}");
+            notchee_win::report!("[Audio] audio source failed to open: {e}");
         }
     });
 }
@@ -211,7 +211,9 @@ fn file_name(path: &str) -> &str {
 /// levels.
 fn read_apps(manager: &IAudioSessionManager2, names: &mut HashMap<String, String>) -> Vec<AppVolume> {
     let mut apps: Vec<AppVolume> = Vec::new();
-    for s in sessions(manager).inspect_err(|e| eprintln!("[Audio] app volumes failed to read: {e}")).unwrap_or_default()
+    for s in sessions(manager)
+        .inspect_err(|e| notchee_win::report!("[Audio] app volumes failed to read: {e}"))
+        .unwrap_or_default()
     {
         // SAFETY: the session's volume is used on the audio thread that read it.
         let volume = unsafe {
@@ -295,11 +297,11 @@ fn bind(devices: &IMMDeviceEnumerator, hwnd: isize) -> Result<Bound> {
                 let n = m.GetMeteringChannelCount()? as usize;
                 Ok((m, n))
             })
-            .inspect_err(|e| eprintln!("[Audio] peak meter failed to open: {e}"))
+            .inspect_err(|e| notchee_win::report!("[Audio] peak meter failed to open: {e}"))
             .ok();
         let sessions = device
             .Activate::<IAudioSessionManager2>(CLSCTX_ALL, None)
-            .inspect_err(|e| eprintln!("[Audio] app volumes failed to open: {e}"))
+            .inspect_err(|e| notchee_win::report!("[Audio] app volumes failed to open: {e}"))
             .ok();
         Ok(Bound { endpoint, callback, meter, sessions })
     }
@@ -386,7 +388,7 @@ impl Source {
         if SPECTRUM.load(Ordering::Relaxed) {
             match Loopback::open(devices) {
                 Ok(l) => return Self::Spectrum(Spectrum::new(l.rate), l),
-                Err(e) => eprintln!("[Audio] spectrum failed to open, using the peak meter: {e}"),
+                Err(e) => notchee_win::report!("[Audio] spectrum failed to open, using the peak meter: {e}"),
             }
         }
         Self::Peak(Meter::default())
@@ -431,7 +433,7 @@ fn run(hwnd: isize, tx: Sender<Cmd>, rx: Receiver<Cmd>) -> Result<()> {
     let watch: IMMNotificationClient = DeviceWatch { tx }.into();
     // SAFETY: watch lives until it is unregistered at the end of run.
     unsafe { devices.RegisterEndpointNotificationCallback(&watch)? };
-    let mut bound = bind(&devices, hwnd).inspect_err(|e| eprintln!("[Audio] no audio device: {e}")).ok();
+    let mut bound = bind(&devices, hwnd).inspect_err(|e| notchee_win::report!("[Audio] no audio device: {e}")).ok();
     let mut metering: Option<(Source, Instant)> = None;
     let mut names = HashMap::new();
 
@@ -470,7 +472,8 @@ fn run(hwnd: isize, tx: Sender<Cmd>, rx: Receiver<Cmd>) -> Result<()> {
             match c {
                 Cmd::Rebind => {
                     drop(bound.take());
-                    bound = bind(&devices, hwnd).inspect_err(|e| eprintln!("[Audio] no audio device: {e}")).ok();
+                    bound =
+                        bind(&devices, hwnd).inspect_err(|e| notchee_win::report!("[Audio] no audio device: {e}")).ok();
                     if let Some((source, _)) = &mut metering {
                         *source = Source::open(&devices);
                     }

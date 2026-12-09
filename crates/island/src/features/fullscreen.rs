@@ -22,7 +22,7 @@ pub fn watch() {
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         );
         if hook.is_invalid() {
-            eprintln!(
+            notchee_win::report!(
                 "[Shell] can't watch the foreground window; leaving fullscreen is seen only through the shell notification"
             );
         }
@@ -69,7 +69,7 @@ pub fn watch_zoom(on: bool) {
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         );
         if hook.is_invalid() {
-            eprintln!("[Shell] can't watch the foreground window for maximizing");
+            notchee_win::report!("[Shell] can't watch the foreground window for maximizing");
             return;
         }
         ZOOM.set(Some(Zoom { hook: hook.0 as isize, window: fg.0 as isize, zoomed: IsZoomed(fg).as_bool() }));

@@ -154,7 +154,16 @@ fn edit_file() -> Result<(), String> {
 
 #[tauri::command]
 fn show_file() -> Result<(), String> {
-    let file = notchee_win::store::path().ok_or("no settings folder")?;
+    show(notchee_win::store::path().ok_or("no settings folder")?)
+}
+
+#[tauri::command]
+fn show_log() -> Result<(), String> {
+    show(notchee_win::log::path().ok_or("no settings folder")?)
+}
+
+/// selects the file in Explorer, or opens its folder while it doesn't exist yet.
+fn show(file: std::path::PathBuf) -> Result<(), String> {
     let arg = if file.exists() {
         format!("/select,{}", file.display())
     } else {
@@ -181,6 +190,7 @@ fn mark(label: String, t: f64) {
 }
 
 fn main() {
+    notchee_win::log::start();
     if std::env::args().nth(1).as_deref() == Some(hotkey::CHILD_ARG) {
         hotkey::run_child();
         return;
@@ -219,6 +229,7 @@ fn main() {
             pill_plan,
             edit_file,
             show_file,
+            show_log,
             tour_requested,
             mark
         ])

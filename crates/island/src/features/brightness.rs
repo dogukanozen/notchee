@@ -71,7 +71,7 @@ pub fn register(hwnd: HWND) {
         // SAFETY: hwnd is the island window and guid is a local that outlives the call.
         if let Err(e) = unsafe { RegisterPowerSettingNotification(HANDLE(hwnd.0), &guid, DEVICE_NOTIFY_WINDOW_HANDLE) }
         {
-            eprintln!("[Brightness] brightness notification unavailable: {e}");
+            notchee_win::report!("[Brightness] brightness notification unavailable: {e}");
         }
     }
 }
@@ -119,7 +119,7 @@ pub fn spawn(hwnd: HWND) {
     *TX.lock().unwrap() = Some(tx);
     let _ = std::thread::Builder::new().name("brightness".into()).spawn(move || {
         if let Err(e) = run(raw, rx) {
-            eprintln!("[Brightness] brightness source failed to open: {e}");
+            notchee_win::report!("[Brightness] brightness source failed to open: {e}");
         }
     });
 }

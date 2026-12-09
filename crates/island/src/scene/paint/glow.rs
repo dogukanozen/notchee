@@ -52,7 +52,7 @@ impl Painter {
                 }),
             };
             if let Err(e) = r {
-                eprintln!("[Render] top edge light draw failed: {e}");
+                notchee_win::report!("[Render] top edge light draw failed: {e}");
             }
         }
     }

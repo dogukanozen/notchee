@@ -86,7 +86,7 @@ fn send(ask: Ask) {
 fn spawn(hwnd: HWND, on: Vec<Tool>) {
     // SAFETY: an unnamed auto-reset event with default security; it lives as long as the process.
     let Ok(event) = (unsafe { CreateEventW(None, false, false, None) }) else {
-        eprintln!("[Usage] can't create the wake event");
+        notchee_win::report!("[Usage] can't create the wake event");
         return;
     };
     let (tx, rx) = mpsc::channel();
@@ -196,7 +196,7 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
                 let _ = unsafe { FindNextChangeNotification(h) };
             }
             _ => {
-                eprintln!("[Usage] waiting failed; usage is no longer read");
+                notchee_win::report!("[Usage] waiting failed; usage is no longer read");
                 return;
             }
         }
@@ -236,7 +236,7 @@ fn read(tool: Tool, failed: &mut HashMap<Tool, String>) -> (Option<Usage>, Optio
         }
         Err(e) => {
             if failed.get(&tool) != Some(&e) {
-                eprintln!("[Usage] {} not read: {e}", tool.name());
+                notchee_win::report!("[Usage] {} not read: {e}", tool.name());
                 failed.insert(tool, e);
             }
             None

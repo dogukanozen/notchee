@@ -63,3 +63,9 @@ body:
       label: Settings
       description: Optional. The relevant part of `%APPDATA%\Notchee\settings.toml`.
       render: toml
+
+  - type: textarea
+    attributes:
+      label: Error log
+      description: Optional. Settings app → About → Error log shows `notchee.log`; paste the lines from around the time it happened.
+      render: text

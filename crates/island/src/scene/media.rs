@@ -175,7 +175,7 @@ impl Scene {
         let samples = self.player.edge.kick(if forward { EDGE_KICK } else { -EDGE_KICK }, Instant::now());
         let r = self.keyframes(&samples).and_then(|a| self.props.StartAnimation(h!("Edge"), &a));
         if let Err(e) = r {
-            eprintln!("[Render] edge stretch failed to start: {e}");
+            notchee_win::report!("[Render] edge stretch failed to start: {e}");
         }
     }
 
@@ -191,7 +191,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] content draw failed: {e}");
+            notchee_win::report!("[Render] content draw failed: {e}");
         }
     }
 
@@ -203,7 +203,7 @@ impl Scene {
             Ok(())
         });
         if let Err(e) = r {
-            eprintln!("[Render] media row draw failed: {e}");
+            notchee_win::report!("[Render] media row draw failed: {e}");
         }
     }
 
@@ -228,7 +228,7 @@ impl Scene {
                 continue;
             };
             if let Err(e) = r {
-                eprintln!("[Render] media row slide failed: {e}");
+                notchee_win::report!("[Render] media row slide failed: {e}");
             }
         }
     }
@@ -261,7 +261,7 @@ impl Scene {
             Ok(()) => {
                 let _ = self.player.elapsed_visual.SetOpacity(1.0);
             }
-            Err(e) => eprintln!("[Render] time draw failed: {e}"),
+            Err(e) => notchee_win::report!("[Render] time draw failed: {e}"),
         }
     }
 
@@ -285,14 +285,14 @@ impl Scene {
                 self.props.StopAnimation(name).and_then(|_| self.props.InsertScalar(name, target))
             };
             if let Err(e) = r {
-                eprintln!("[Render] source dots update failed: {e}");
+                notchee_win::report!("[Render] source dots update failed: {e}");
             }
         }
     }
 
     pub fn media(&mut self, playing: Option<NowPlaying>) {
         if let Err(e) = self.painter.set_media(playing.as_ref()) {
-            eprintln!("[Render] media setup failed: {e}");
+            notchee_win::report!("[Render] media setup failed: {e}");
         }
         let swap = match (&self.player.playing, &playing) {
             (Some(old), Some(new)) if old.source != new.source => Some(if new.index < old.index { -1.0 } else { 1.0 }),
@@ -307,7 +307,7 @@ impl Scene {
         self.redraw_track();
         self.sources_changed(now);
         if let Err(e) = self.progress(now) {
-            eprintln!("[Render] progress update failed: {e}");
+            notchee_win::report!("[Render] progress update failed: {e}");
         }
         let present = if self.player.playing.is_some() { 1.0 } else { 0.0 };
         let _ = self.props.InsertScalar(h!("BarsOn"), present);
@@ -353,7 +353,7 @@ impl Scene {
         self.redraw_elapsed(Some(at));
         let r = self.props.StopAnimation(h!("Progress")).and_then(|_| self.props.InsertScalar(h!("Progress"), at));
         if let Err(e) = r {
-            eprintln!("[Render] progress update failed: {e}");
+            notchee_win::report!("[Render] progress update failed: {e}");
         }
     }
 }

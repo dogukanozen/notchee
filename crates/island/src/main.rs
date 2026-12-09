@@ -8,6 +8,7 @@ use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetP
 use windows::core::Result;
 
 fn main() -> Result<()> {
+    notchee_win::log::start();
     match std::env::args().nth(1).as_deref() {
         Some(notchee_core::agent::HOOK_ARG) => {
             notchee_win::agent::receive();
@@ -18,7 +19,7 @@ fn main() -> Result<()> {
             if let Some(exe) = notchee_win::package::island_command()
                 && let Err(e) = notchee_win::agent::remove_hooks_of(&exe)
             {
-                eprintln!("[Agent] can't update Claude Code's settings: {e}");
+                notchee_win::report!("[Agent] can't update Claude Code's settings: {e}");
             }
             return Ok(());
         }

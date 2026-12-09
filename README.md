@@ -170,8 +170,9 @@ as it is saved, so you can also edit it by hand.
 
 ## Privacy
 
-Notchee has no account, no telemetry and no analytics. Settings and caches stay in `%APPDATA%\Notchee`. It only
-reads the clipboard, media sessions and devices to show them to you.
+Notchee has no account, no telemetry and no analytics. Settings, caches and an error log stay in
+`%APPDATA%\Notchee`. The log holds only what failed, never what you play, copy or open, and it leaves your PC only
+if you attach it to a bug report. Notchee only reads the clipboard, media sessions and devices to show them to you.
 
 Builds from GitHub ask `api.github.com` once a day whether a newer release is out, without a token or anything about
 you; turn it off under Notices → Updates. The Microsoft Store version never asks: the Store updates it.

@@ -63,7 +63,7 @@ impl Scene {
                 self.props.StartAnimation(&HSTRING::from(prop), &a)
             });
             if let Err(e) = r {
-                eprintln!("[Render] capture dot fade failed: {e}");
+                notchee_win::report!("[Render] capture dot fade failed: {e}");
             }
         }
     }

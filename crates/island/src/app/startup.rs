@@ -28,10 +28,12 @@ pub fn begin() {
     let (launch, text) = Launch::begin(previous.as_deref());
     let _ = std::fs::create_dir_all(file.parent().unwrap());
     if let Err(e) = std::fs::write(&file, text) {
-        eprintln!("[Startup] marker write failed: {e}");
+        notchee_win::report!("[Startup] marker write failed: {e}");
     }
     if let Launch::Recovery { failed } = launch {
-        eprintln!("[Startup] {failed} launch(es) in a row died before settling; Windows' flyout stays as it is");
+        notchee_win::report!(
+            "[Startup] {failed} launch(es) in a row died before settling; Windows' flyout stays as it is"
+        );
     }
     LAUNCH.set(launch);
 }
@@ -61,6 +63,6 @@ pub fn settled() {
     match std::fs::remove_file(&file) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => eprintln!("[Startup] marker remove failed: {e}"),
+        Err(e) => notchee_win::report!("[Startup] marker remove failed: {e}"),
     }
 }

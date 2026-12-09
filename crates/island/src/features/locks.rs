@@ -29,7 +29,10 @@ pub fn register(hwnd: HWND, on: bool) {
             ON.set(on);
             PRESS.take();
         }
-        Err(e) => eprintln!("[Locks] keyboard listener {}: {e}", if on { "failed to start" } else { "failed to stop" }),
+        Err(e) => notchee_win::report!(
+            "[Locks] keyboard listener {}: {e}",
+            if on { "failed to start" } else { "failed to stop" }
+        ),
     }
 }
 

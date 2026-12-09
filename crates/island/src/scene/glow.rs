@@ -77,7 +77,7 @@ impl Scene {
             return;
         }
         if let Err(e) = self.lay_strips(&screens, style, call.color) {
-            eprintln!("[Render] top edge light failed: {e}");
+            notchee_win::report!("[Render] top edge light failed: {e}");
             self.glow_ended();
             return;
         }
@@ -99,7 +99,7 @@ impl Scene {
             Ok(())
         })();
         if let Err(e) = r {
-            eprintln!("[Render] top edge light animation failed: {e}");
+            notchee_win::report!("[Render] top edge light animation failed: {e}");
         }
         let island = self.hwnd;
         for s in &self.glow.strips {

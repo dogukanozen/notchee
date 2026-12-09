@@ -13,7 +13,7 @@ impl Painter {
         let cover = np.and_then(|n| n.cover.as_deref()).and_then(|b| match decode_cover(&self.dc, b) {
             Ok(bmp) => Some(bmp),
             Err(e) => {
-                eprintln!("[Render] cover decode failed: {e}");
+                notchee_win::report!("[Render] cover decode failed: {e}");
                 None
             }
         });

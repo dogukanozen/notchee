@@ -10,7 +10,7 @@ pub fn register(hwnd: HWND, island: &IslandSettings) {
     // if both use the same combo, hide/show wins.
     let lock = island.lock_hotkey.filter(|h| Some(*h) != island.hotkey);
     if lock.is_none() && island.lock_hotkey.is_some() {
-        eprintln!("[Shell] lock shortcut equals hide/show, not registered");
+        notchee_win::report!("[Shell] lock shortcut equals hide/show, not registered");
     }
     one(hwnd, LOCK, lock, "lock");
 }
@@ -22,7 +22,7 @@ fn one(hwnd: HWND, id: i32, hotkey: Option<Hotkey>, name: &str) {
     }
     let Some(h) = hotkey else { return };
     if !notchee_win::hotkey::register(Some(hwnd), id, h) {
-        eprintln!("[Shell] {name} shortcut registration failed ({h}); another app may be using it");
+        notchee_win::report!("[Shell] {name} shortcut registration failed ({h}); another app may be using it");
     }
 }
 

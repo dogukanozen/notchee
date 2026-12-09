@@ -35,7 +35,7 @@ pub fn family_name() -> Option<&'static str> {
         // SAFETY: buf holds len utf-16 units, the length the first call asked for.
         let r = unsafe { GetCurrentPackageFamilyName(&mut len, Some(PWSTR(buf.as_mut_ptr()))) };
         if r != ERROR_SUCCESS {
-            eprintln!("[Package] family name failed: {r:?}");
+            crate::report!("[Package] family name failed: {r:?}");
             return None;
         }
         Some(String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1)]))
@@ -57,7 +57,7 @@ pub fn local_state() -> Option<&'static PathBuf> {
             match path {
                 Ok(p) => Some(PathBuf::from(p.to_os_string())),
                 Err(e) => {
-                    eprintln!("[Package] local folder failed: {e:?}");
+                    crate::report!("[Package] local folder failed: {e:?}");
                     None
                 }
             }

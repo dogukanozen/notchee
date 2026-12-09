@@ -5,5 +5,7 @@
   "about.tour.show": "Göster",
   "about.file": "Ayar dosyası",
   "about.folder": "Ayar klasörü",
-  "about.folder.detail": "Dosyaya elle yaptığın düzenlemeler ve yorumlar korunur."
+  "about.folder.detail": "Dosyaya elle yaptığın düzenlemeler ve yorumlar korunur.",
+  "about.log": "Hata kaydı",
+  "about.log.detail": "Bu bilgisayarda kalır. Hata bildirirken ekle."
 }
