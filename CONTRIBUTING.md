@@ -136,14 +136,21 @@ build time (`NOTCHEE_CHANNEL=nightly`, see `crates/core/src/channel.rs`), and th
 channel a build learns of updates from is a setting, Stable unless the user picks Nightly; the workflows stamp each
 build with its time (`NOTCHEE_BUILT`) so either build can compare itself with Nightly releases.
 
-- Pushing a `v*` tag that matches the workspace version runs `.github/workflows/release.yml`: it tests and builds
-  both architectures, and leaves a draft release with the installers, `SHA256SUMS`, `THIRD_PARTY_NOTICES.md` and a
-  CycloneDX bill of materials. A maintainer reviews the draft and publishes it; published releases cannot be
-  changed. Once the repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and `MSIX_PUBLISHER_DISPLAY_NAME`
-  hold the package identity from Partner Center, the same run leaves the Store's `.msixupload` as a workflow
-  artifact.
+- The tag sets the version. Nobody bumps `Cargo.toml` by hand: the build writes the tag's version into the
+  workspace, and once the release is out a bot commit (`chore: bump version to …`) brings `main` to it.
+- `.github/workflows/store-train.yml` runs every Wednesday at 17:00 UTC: the newest Nightly that has been out for
+  three days becomes the next patch tag, its release is published, and the package goes to the Microsoft Store with
+  the `feat` and `fix` commits since the last tag as "What's new". The repository variable `STORE_TRAIN=off` skips a
+  week. If the previous Store submission is still in certification, the Store job fails; re-run it once that one
+  is through.
+- Minor and major releases are tagged by hand: pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which
+  tests and builds both architectures and leaves a draft release with the installers, `SHA256SUMS`,
+  `THIRD_PARTY_NOTICES.md`, a CycloneDX bill of materials and notes from the commits. A maintainer reviews the draft
+  and publishes it; published releases cannot be changed. Once the repository variables `MSIX_IDENTITY_NAME`,
+  `MSIX_PUBLISHER` and `MSIX_PUBLISHER_DISPLAY_NAME` hold the package identity from Partner Center, the same run
+  leaves the Store's `.msixupload` as a workflow artifact; a hand-tagged release goes to the Store by hand.
 - `.github/workflows/nightly.yml` runs every night and publishes `nightly-YYYYMMDD-HHMM` when `main` changed; it keeps
-  the newest seven.
+  the newest seven. A Nightly carries the next patch number after the last stable tag.
 - Installers are unsigned and install per user, without an administrator prompt. The Store signs its package.
 - Build them locally from release exes with `packaging/installer.ps1` (needs Inno Setup 6) and
   `packaging/msix.ps1` (needs the Windows SDK). Before a Store release, try the packaged build itself, since Nightly

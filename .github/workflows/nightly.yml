@@ -5,7 +5,7 @@ name: nightly
 # The tags stay out of `v*`, so the release workflow and the tag rules for stable releases don't apply to them.
 on:
   schedule:
-    - cron: "0 0 * * *" # 03:00 in Turkey
+    - cron: "0 0 * * *" # 00:00 UTC
   workflow_dispatch:
 
 permissions: {}
@@ -30,6 +30,7 @@ jobs:
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
       built: ${{ steps.plan.outputs.built }}
+      next: ${{ steps.plan.outputs.next }}
     steps:
       - id: plan
         env:
@@ -47,6 +48,12 @@ jobs:
           built=$(date -u +%Y%m%d-%H%M)
           echo "built=$built" >> "$GITHUB_OUTPUT"
           echo "tag=nightly-$built" >> "$GITHUB_OUTPUT"
+          stable=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/v")' |
+            grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -n "$stable" ]; then
+            IFS=. read -r major minor patch <<< "$stable"
+            echo "next=$major.$minor.$((patch + 1))" >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     name: build (${{ matrix.arch }})
@@ -76,6 +83,20 @@ jobs:
           persist-credentials: false
       # no build cache, as in release.yml: nothing a pull request wrote reaches a published build.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # Nightly is ahead of the last stable release, so it carries the next patch number; otherwise a Nightly build
+      # following the stable channel would be offered the older stable release as an update.
+      - name: Version
+        shell: bash
+        env:
+          NEXT: ${{ needs.plan.outputs.next }}
+        run: |
+          current=$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[] | select(.name == "notchee") | .version')
+          version=$(printf '%s\n' "$current" "${NEXT:-$current}" | sort -V | tail -n 1)
+          if [ "$version" = "$current" ]; then
+            exit 0
+          fi
+          sed -i -E "0,/^version = \"[^\"]*\"/s//version = \"$version\"/" Cargo.toml
+          cargo update --workspace
       - run: cargo test --workspace --all-features --locked
       - run: cargo build --release --locked -p notchee -p notchee-settings
       - name: Install Inno Setup

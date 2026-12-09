@@ -1,0 +1,127 @@
+name: store train
+
+# every Wednesday the newest Nightly that has been out for at least three days becomes the next patch release: the
+# train tags its commit, builds and publishes it through release.yml, and sends the package to the Microsoft Store
+# with the feat and fix commits since the last tag as "What's new". Minor and major releases are tagged by hand. Set
+# the repository variable STORE_TRAIN to `off` to skip a week. The Store credentials (an Entra app with the Manager
+# role in Partner Center) are in the `store` environment, which only `main` can use; MSSTORE_PRODUCT_ID is the
+# Store ID.
+on:
+  schedule:
+    - cron: "0 17 * * 3" # Wednesday 17:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: store-train
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan
+    if: github.ref == 'refs/heads/main' && vars.STORE_TRAIN != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the tag
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cutoff=nightly-$(date -u -d '3 days ago' +%Y%m%d-%H%M)
+          candidate=$(gh release list --limit 100 --json tagName --jq '.[].tagName | select(startswith("nightly-"))' |
+            sort -r | awk -v cutoff="$cutoff" '$0 <= cutoff' | head -n 1)
+          if [ -z "$candidate" ]; then
+            echo "::notice::No Nightly has been out for three days yet."
+            exit 0
+          fi
+          sha=$(gh api "repos/$GH_REPO/commits/$candidate" --jq .sha)
+          last=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -z "$last" ]; then
+            echo "::error::There is no vX.Y.Z tag to count the patch from; tag the first release by hand."
+            exit 1
+          fi
+          if [ "$(gh api "repos/$GH_REPO/compare/$last...$sha" --jq .status)" != ahead ]; then
+            echo "::notice::$candidate brings nothing after $last."
+            exit 0
+          fi
+          IFS=. read -r major minor patch <<< "${last#v}"
+          tag="v$major.$minor.$((patch + 1))"
+          # a tag made with this workflow's token doesn't start release.yml, so the build below is the only one.
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null
+          echo "::notice::$tag is $candidate ($sha)."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: release
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    uses: ./.github/workflows/release.yml # zizmor: ignore[self-repository] the form actionlint and GitHub's docs use
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      publish: true
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the provenance attestation
+      attestations: write # store it
+
+  store:
+    name: store submission
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: store
+    permissions: {}
+    env:
+      PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: msixupload
+          path: msix
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: whatsnew
+          path: notes
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: v0.4.4
+      - name: Sign in
+        shell: bash
+        env:
+          TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+          SELLER_ID: ${{ secrets.SELLER_ID }}
+          CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: |
+          if [ -z "$PRODUCT_ID" ]; then
+            echo "::error::The repository variable MSSTORE_PRODUCT_ID is not set."
+            exit 1
+          fi
+          msstore settings --enableTelemetry false
+          msstore reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET"
+      # a draft first: `publish` rebuilds the draft from the last published submission, so "What's new" goes in after.
+      - name: Package
+        shell: bash
+        run: |
+          if ! msstore publish msix/*.msixupload --appId "$PRODUCT_ID" --noCommit; then
+            echo "::error::The Store did not take the package. If the previous submission is still in certification, re-run this job once it is through."
+            exit 1
+          fi
+      - name: What's new
+        shell: bash
+        run: |
+          msstore submission get "$PRODUCT_ID" > submission.out
+          sed -n '/^{/,$p' submission.out |
+            jq --rawfile notes notes/whatsnew.txt \
+              '.Listings |= map_values(.BaseListing.ReleaseNotes = ($notes | rtrimstr("\n") | .[0:1500]))' > submission.json
+          msstore submission updateMetadata "$PRODUCT_ID" submission.json > /dev/null
+      - name: Submit
+        shell: bash
+        run: msstore submission publish "$PRODUCT_ID"

@@ -5,18 +5,35 @@ name: release
 # publishes it, after which immutable releases keep it as it is. The same run leaves the Store's .msixupload as a
 # workflow artifact once the package identity is set in the repository variables (MSIX_IDENTITY_NAME,
 # MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME, from Partner Center's Product identity page).
+#
+# The tag sets the version: the build writes it into the workspace, so `Cargo.toml` is never bumped by hand before a
+# release. Once the release is out, `main` gets the same version in a commit pushed with the deploy key in the
+# `release` environment (VERSION_PUSH_KEY); without the key that step only warns. The Store train
+# (store-train.yml) calls this workflow with its own tag and publishes the release instead of leaving a draft.
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: The `vX.Y.Z` tag to build, already pushed.
+        required: true
+        type: string
+      publish:
+        description: Publish the release as the latest one instead of leaving a draft.
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build:
@@ -35,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
       # no build cache here: a release is built from scratch so nothing a pull request wrote can reach it.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
@@ -42,16 +60,23 @@ jobs:
       - name: Build time
         shell: bash
         run: echo "NOTCHEE_BUILT=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
-      - name: Check the tag names the version
+      # the tagged commit may still carry an older version; a tag below it is a mistake.
+      - name: Version from the tag
         shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[] | select(.name == "notchee") | .version')
-          if [ "v$version" != "$TAG" ]; then
-            echo "::error::The tag $TAG does not match the workspace version $version in Cargo.toml."
+          version=${TAG#v}
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag $TAG is not vX.Y.Z."
             exit 1
           fi
+          current=$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[] | select(.name == "notchee") | .version')
+          if [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+            echo "::error::The tag $TAG is older than the workspace version $current."
+            exit 1
+          fi
+          sed -i -E "0,/^version = \"[^\"]*\"/s//version = \"$version\"/" Cargo.toml
+          sed -i -E "s/^(  \"version\": )\"[^\"]*\"/\1\"$version\"/" crates/settings/tauri.conf.json
+          cargo update --workspace
       - run: cargo test --workspace --all-features --locked
       - run: cargo build --release --locked -p notchee -p notchee-settings
       - name: Install Inno Setup
@@ -66,14 +91,12 @@ jobs:
       - name: Installer
         shell: pwsh
         env:
-          TAG: ${{ github.ref_name }}
           ARCH: ${{ matrix.arch }}
         run: ./packaging/installer.ps1 -Version $env:TAG.TrimStart('v') -Arch $env:ARCH -Output dist -Name "notchee-$env:TAG-windows-$env:ARCH-setup"
       - name: Store package
         if: vars.MSIX_IDENTITY_NAME != ''
         shell: pwsh
         env:
-          TAG: ${{ github.ref_name }}
           ARCH: ${{ matrix.arch }}
           IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
           PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
@@ -106,6 +129,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -114,8 +138,6 @@ jobs:
           merge-multiple: true
       - name: Bundle
         shell: pwsh
-        env:
-          TAG: ${{ github.ref_name }}
         run: ./packaging/msix.ps1 -Version $env:TAG.TrimStart('v') -Bundle -Output msix
       # unsigned until the Store signs it, so it isn't a release asset; the Store submission takes it from here.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -126,17 +148,19 @@ jobs:
           retention-days: 30
 
   publish:
-    name: draft release
+    name: release
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write # create the draft release
+      contents: write # create the release
       id-token: write # sign the provenance attestation
       attestations: write # store it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0 # the notes list the commits since the previous tag
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -146,6 +170,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: cargo install cargo-about --version 0.9.3 --locked --features cli
       - run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      # the bill of materials names the version the build wrote.
+      - name: Version from the tag
+        run: |
+          sed -i -E "0,/^version = \"[^\"]*\"/s//version = \"${TAG#v}\"/" Cargo.toml
+          cargo update --workspace
       - name: Notices and bill of materials
         run: |
           cargo about generate --locked about.hbs -o dist/THIRD_PARTY_NOTICES.md
@@ -157,9 +186,92 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*.exe
-      - name: Draft the release
+      # the feat and fix commits since the previous tag; the Store train sends the same list as "What's new".
+      - name: Notes
+        env:
+          GH_REPO: ${{ github.repository }}
+          STORE_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+        run: |
+          previous=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V |
+            awk -v tag="$TAG" '$0 == tag { print last; exit } { last = $0 }')
+          git log --format=%s "${previous:+$previous..}$TAG" |
+            sed -nE 's/^feat(\([^)]*\))?!?: (.)/- New: \u\2/p; s/^fix(\([^)]*\))?!?: (.)/- Fixed: \u\2/p' > whatsnew.txt
+          [ -s whatsnew.txt ] || echo "- Small fixes and improvements." > whatsnew.txt
+          {
+            if [ -n "$STORE_ID" ]; then
+              echo "Also on the Microsoft Store: https://apps.microsoft.com/detail/$STORE_ID (the Store update follows once it passes certification)."
+              echo
+            fi
+            cat whatsnew.txt
+            echo
+            echo "Download \`notchee-$TAG-windows-x64-setup.exe\` (\`arm64\` for Arm PCs). The installer is per user and not"
+            echo "code-signed; check it against \`SHA256SUMS\` or \`gh attestation verify <file> --repo $GH_REPO\`."
+          } > notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: whatsnew
+          path: whatsnew.txt
+          if-no-files-found: error
+          retention-days: 30
+      # drafted first so the assets are in place before it is published; a published release can't change.
+      - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --draft --verify-tag --generate-notes --title "Notchee $TAG" dist/*
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          gh release create "$TAG" --draft --verify-tag --title "Notchee $TAG" --notes-file notes.md dist/*
+          if [ "$PUBLISH" = true ]; then
+            gh release edit "$TAG" --draft=false --latest
+          fi
+
+  version:
+    name: version on main
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # `main` takes reviewed pull requests only; the deploy key is its one bypass, and only this job holds it.
+      - name: Bump main
+        env:
+          KEY: ${{ secrets.VERSION_PUSH_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::VERSION_PUSH_KEY is not set in the release environment, so main keeps its version."
+            exit 0
+          fi
+          version=${TAG#v}
+          install -m 600 /dev/null "$RUNNER_TEMP/key"
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="git@github.com:$GITHUB_REPOSITORY.git"
+          for attempt in 1 2 3; do
+            current=$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[] | select(.name == "notchee") | .version')
+            if [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)" = "$current" ]; then
+              echo "main is at $current already."
+              exit 0
+            fi
+            sed -i -E "0,/^version = \"[^\"]*\"/s//version = \"$version\"/" Cargo.toml
+            cargo update --workspace
+            git commit -qam "chore: bump version to $version"
+            if git push "$remote" HEAD:main; then
+              exit 0
+            fi
+            echo "main moved (attempt $attempt), trying again on top of it."
+            git fetch -q "$remote" main
+            git reset -q --hard FETCH_HEAD
+          done
+          echo "::error::Could not push the version to main."
+          exit 1
