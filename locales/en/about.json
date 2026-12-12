@@ -1,6 +1,7 @@
 {
   "about": "About",
   "about.version": "Version {version}",
+  "about.version_nightly": "Version {version} (Nightly)",
   "about.tour": "Tour",
   "about.tour.show": "Show",
   "about.file": "Settings file",
@@ -19,9 +20,8 @@
   "about.updates.up_to_date": "You're up to date.",
   "about.updates.available": "{version} is available.",
   "about.updates.ready": "{version} is ready to install.",
-  "about.updates.ready_side_by_side": "{version} is ready. It will install alongside this build.",
   "about.updates.restart": "Restart to update",
-  "about.updates.install": "Install {version}",
+  "about.updates.switch": "Restart to switch",
   "about.updates.installing": "Installing {version}…",
   "about.updates.download_failed": "Couldn't prepare {version}. You can open the release page instead.",
   "about.updates.local": "Local builds can't be compared with Nightly.",
@@ -30,7 +30,7 @@
   "about.updates.notify": "Notify about updates",
   "about.updates.notify.detail": "Show a card on the island when a newer version is out on GitHub. Checked once a day.",
   "about.update_channel": "Update channel",
-  "about.update_channel.detail": "Stable gets tested releases. Nightly is built from the newest code every night and can break; it installs next to Stable.",
+  "about.update_channel.detail": "Stable gets tested releases. Nightly is built from the newest code every night and can break. Switching replaces this build in place and keeps your settings.",
   "about.update_channel.stable": "Stable",
   "about.update_channel.nightly": "Nightly"
 }

@@ -1,5 +1,5 @@
 ; the per-user installer of builds from GitHub; `installer.ps1` passes the defines below. The Store build is an MSIX
-; package instead (`msix.ps1`). Stable and Nightly have their own id and folder, so both install side by side.
+; package instead (`msix.ps1`). Stable and Nightly share one per-user install and replace each other in place.
 
 #ifndef Version
   #error Pass /DVersion=X.Y.Z
@@ -20,14 +20,12 @@
   #define Channel "stable"
 #endif
 
-; the name follows `notchee_core::channel::Channel::name`: it is also the start-with-Windows entry the app writes.
+; both channels share the same install folder, settings folder and start-with-Windows entry; only the icon differs.
+#define AppName "Notchee"
+#define AppId "{{E7537A5A-82E1-4C32-957D-83DAF91EA6AC}"
 #if Channel == "nightly"
-  #define AppName "Notchee Nightly"
-  #define AppId "{{2BC41B4F-E5F5-4735-83E0-93E1662B4FB9}"
   #define Icon "icon-nightly.ico"
 #else
-  #define AppName "Notchee"
-  #define AppId "{{E7537A5A-82E1-4C32-957D-83DAF91EA6AC}"
   #define Icon "icon.ico"
 #endif
 
@@ -89,7 +87,7 @@ Filename: "{app}\notchee.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Fla
 Filename: "{app}\notchee.exe"; Flags: nowait; Check: LaunchAfterSilent
 
 [UninstallRun]
-; only this install's processes: the other channel may be running from its own folder.
+; only this install's processes, leaving a Store or dev build alone.
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""Get-Process notchee, notchee-settings -ErrorAction SilentlyContinue | Where-Object Path -like '{app}\*' | Stop-Process -Force"""; Flags: runhidden waituntilterminated; RunOnceId: "StopNotchee"
 ; takes this install's Claude Code hooks out while the exe they call is still there.
 Filename: "{app}\notchee.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveClaudeHooks"

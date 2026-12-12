@@ -11,13 +11,14 @@ use notchee_core::channel::Channel;
 use notchee_core::update::{
     self, Release, Staged, hex_decode, hex_encode, is_newer, is_safe_name, is_trusted_download_host, parse_https_url,
 };
-use windows::Win32::Foundation::ERROR_INSUFFICIENT_BUFFER;
+use windows::Win32::Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0};
 use windows::Win32::Networking::WinHttp::*;
 use windows::Win32::Security::Cryptography::{
     BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS, BCRYPT_SHA256_ALGORITHM,
     BCryptCloseAlgorithmProvider, BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash, BCryptHashData,
     BCryptOpenAlgorithmProvider,
 };
+use windows::Win32::System::Threading::{CreateMutexW, INFINITE, ReleaseMutex, WaitForSingleObject};
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::usage::{Reply, Request, send};
@@ -71,11 +72,12 @@ pub fn recent() -> Result<Option<String>, String> {
 }
 
 pub fn check(channel: Channel, version: &str) -> Result<Check, String> {
+    let current = Channel::current();
     let found = match channel {
-        Channel::Stable => latest()?.and_then(|body| update::newer_stable(version, &body)),
+        Channel::Stable => latest()?.and_then(|body| update::newer_stable(current, version, &body)),
         // a build made by hand has no build time to compare with.
         Channel::Nightly => match Channel::built() {
-            Some(built) => recent()?.and_then(|body| update::newer_nightly(built, &body)),
+            Some(built) => recent()?.and_then(|body| update::newer_nightly(current, built, &body)),
             None => return Ok(Check::LocalBuild),
         },
     };
@@ -101,7 +103,7 @@ pub fn cleanup_stale(current_version: &str) {
         }
     }
     let ready_path = dir.join(READY_FILE);
-    let keep = load_ready_in(&dir, None, current_version).map(|s| s.installer);
+    let keep = load_ready_in(&dir, None, Channel::current(), current_version, Channel::built()).map(|s| s.installer);
     if keep.is_none() {
         let _ = std::fs::remove_file(&ready_path);
     }
@@ -125,10 +127,16 @@ pub fn clear_staged() {
 /// reads the staged installer metadata when it is newer than the running build and its exe is present on disk.
 pub fn load_ready(channel: Option<Channel>, current_version: &str) -> Option<Staged> {
     let dir = updates_dir()?;
-    load_ready_in(&dir, channel, current_version)
+    load_ready_in(&dir, channel, Channel::current(), current_version, Channel::built())
 }
 
-fn load_ready_in(dir: &Path, channel: Option<Channel>, current_version: &str) -> Option<Staged> {
+fn load_ready_in(
+    dir: &Path,
+    wanted: Option<Channel>,
+    current_channel: Channel,
+    current_version: &str,
+    current_built: Option<&str>,
+) -> Option<Staged> {
     let ready_path = dir.join(READY_FILE);
     let text = std::fs::read_to_string(&ready_path).ok()?;
     let Some(staged) = Staged::parse(&text) else {
@@ -137,16 +145,48 @@ fn load_ready_in(dir: &Path, channel: Option<Channel>, current_version: &str) ->
     };
     if !single_segment(&staged.installer)
         || hex_decode(&staged.sha256).is_none()
-        || !is_newer(staged.channel, &staged.tag, current_version, Channel::built())
+        || !is_newer(current_channel, current_version, current_built, staged.channel, &staged.tag)
         || !dir.join(&staged.installer).is_file()
     {
         let _ = std::fs::remove_file(&ready_path);
         return None;
     }
-    if channel.is_some_and(|wanted| wanted != staged.channel) {
+    if wanted.is_some_and(|w| w != staged.channel) {
         return None;
     }
     Some(staged)
+}
+
+/// serializes staging across the island and the settings app so a channel switch never downloads the same installer twice.
+struct StageLock(Option<HANDLE>);
+
+impl StageLock {
+    fn acquire() -> Self {
+        // SAFETY: creating a named session-local mutex and waiting on a valid handle until owned.
+        unsafe {
+            let Ok(handle) = CreateMutexW(None, false, w!("Local\\NotcheeUpdateStage")) else {
+                return Self(None);
+            };
+            let wait = WaitForSingleObject(handle, INFINITE);
+            if wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED {
+                let _ = CloseHandle(handle);
+                return Self(None);
+            }
+            Self(Some(handle))
+        }
+    }
+}
+
+impl Drop for StageLock {
+    fn drop(&mut self) {
+        if let Some(handle) = self.0 {
+            // SAFETY: this thread acquired `handle` in `StageLock::acquire` and releases and closes it once here.
+            unsafe {
+                let _ = ReleaseMutex(handle);
+                let _ = CloseHandle(handle);
+            }
+        }
+    }
 }
 
 pub fn stage(
@@ -161,7 +201,10 @@ pub fn stage(
     let dir = updates_dir().ok_or_else(|| "no settings folder".to_owned())?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("updates folder: {e}"))?;
 
-    if let Some(existing) = load_ready_in(&dir, Some(channel), env!("CARGO_PKG_VERSION"))
+    let _lock = StageLock::acquire();
+
+    if let Some(existing) =
+        load_ready_in(&dir, Some(channel), Channel::current(), env!("CARGO_PKG_VERSION"), Channel::built())
         && existing.tag == release.tag
         && existing.installer == installer.name
         && let Some(want) = hex_decode(&existing.sha256)
@@ -544,18 +587,56 @@ mod tests {
             sha256: sha,
         };
         std::fs::write(dir.join(READY_FILE), valid.to_json().unwrap()).unwrap();
-        assert_eq!(load_ready_in(&dir, Some(Channel::Stable), "0.1.1"), Some(valid.clone()));
-        assert_eq!(load_ready_in(&dir, Some(Channel::Nightly), "0.1.1"), None);
+        assert_eq!(load_ready_in(&dir, Some(Channel::Stable), Channel::Stable, "0.1.1", None), Some(valid.clone()));
+        assert_eq!(load_ready_in(&dir, Some(Channel::Nightly), Channel::Stable, "0.1.1", None), None);
         assert!(dir.join(READY_FILE).is_file(), "channel filter keeps staged metadata for the other channel");
 
+        // downgrade from Nightly to Stable remains valid for switching back
+        let downgrade_name = "notchee-v0.1.1-windows-x64-setup.exe";
+        std::fs::write(dir.join(downgrade_name), b"installer").unwrap();
+        let downgrade = Staged {
+            tag: "v0.1.1".into(),
+            channel: Channel::Stable,
+            url: "https://github.com/dogukanozen/notchee/releases/tag/v0.1.1".into(),
+            installer: downgrade_name.into(),
+            sha256: hex_encode(&sha256_file(&dir.join(downgrade_name)).unwrap()),
+        };
+        std::fs::write(dir.join(READY_FILE), downgrade.to_json().unwrap()).unwrap();
+        assert_eq!(
+            load_ready_in(&dir, Some(Channel::Stable), Channel::Nightly, "0.1.2", Some("20261210-0000")),
+            Some(downgrade.clone())
+        );
+        // once running the target Stable version, ready.json is stale and cleaned up
+        assert_eq!(load_ready_in(&dir, None, Channel::Stable, "0.1.1", None), None);
+        assert!(!dir.join(READY_FILE).exists());
+
+        // Stable to Nightly switch stays valid even when Nightly build stamp is older
+        let nightly_name = "notchee-nightly-20261209-0300-windows-x64-setup.exe";
+        std::fs::write(dir.join(nightly_name), b"installer").unwrap();
+        let nightly = Staged {
+            tag: "nightly-20261209-0300".into(),
+            channel: Channel::Nightly,
+            url: "https://github.com/dogukanozen/notchee/releases/tag/nightly-20261209-0300".into(),
+            installer: nightly_name.into(),
+            sha256: hex_encode(&sha256_file(&dir.join(nightly_name)).unwrap()),
+        };
+        std::fs::write(dir.join(READY_FILE), nightly.to_json().unwrap()).unwrap();
+        assert_eq!(
+            load_ready_in(&dir, Some(Channel::Nightly), Channel::Stable, "0.1.1", Some("20261211-1700")),
+            Some(nightly)
+        );
+        assert_eq!(load_ready_in(&dir, None, Channel::Nightly, "0.1.2", Some("20261209-0300")), None);
+        assert!(!dir.join(READY_FILE).exists());
+
         // stale version deletes ready.json
-        assert_eq!(load_ready_in(&dir, None, "9.9.9"), None);
+        std::fs::write(dir.join(READY_FILE), valid.to_json().unwrap()).unwrap();
+        assert_eq!(load_ready_in(&dir, None, Channel::Stable, "9.9.9", None), None);
         assert!(!dir.join(READY_FILE).exists());
 
         // path traversal installer name deletes ready.json
         let bad = Staged { installer: "..\\evil.exe".into(), ..valid };
         std::fs::write(dir.join(READY_FILE), bad.to_json().unwrap()).unwrap();
-        assert_eq!(load_ready_in(&dir, None, "0.1.1"), None);
+        assert_eq!(load_ready_in(&dir, None, Channel::Stable, "0.1.1", None), None);
         assert!(!dir.join(READY_FILE).exists());
 
         std::fs::remove_dir_all(&dir).unwrap();

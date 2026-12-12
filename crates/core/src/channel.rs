@@ -1,6 +1,8 @@
 //! the release channel. A build's own channel is fixed at build time: `NOTCHEE_CHANNEL=nightly` builds Nightly,
-//! anything else Stable; it names the settings folder and the start-with-Windows entry, so both channels install side
-//! by side. The channel updates come from is a setting (`[notices] update_channel`), Stable unless changed.
+//! anything else Stable. Both GitHub channels share [`Channel::APP_NAME`] for the install folder, settings folder and
+//! start-with-Windows entry so switching channels replaces the build in place; [`Channel::name`] is the display name
+//! Windows shows. The channel updates come from is a setting (`[notices] update_channel`), defaulting to the
+//! build's own channel.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +15,9 @@ pub enum Channel {
 }
 
 impl Channel {
+    /// shared install, settings folder and start-with-Windows entry name across GitHub channels.
+    pub const APP_NAME: &str = "Notchee";
+
     pub fn current() -> Self {
         Self::parse(option_env!("NOTCHEE_CHANNEL"))
     }
@@ -31,7 +36,7 @@ impl Channel {
         }
     }
 
-    /// the name Windows shows, which is also the settings folder and the start-with-Windows entry.
+    /// the display name Windows shows (tray tooltip, file description).
     pub fn name(self) -> &'static str {
         match self {
             Self::Stable => "Notchee",
@@ -59,8 +64,9 @@ mod tests {
     }
 
     #[test]
-    fn the_channels_keep_apart_folders_and_entries() {
-        assert_ne!(Channel::Stable.name(), Channel::Nightly.name());
-        assert_eq!(Channel::Stable.name(), "Notchee", "a stable build keeps the folder earlier builds used");
+    fn channel_display_names_and_shared_app_name() {
+        assert_eq!(Channel::APP_NAME, "Notchee");
+        assert_eq!(Channel::Stable.name(), "Notchee");
+        assert_eq!(Channel::Nightly.name(), "Notchee Nightly");
     }
 }

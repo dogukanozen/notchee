@@ -75,16 +75,16 @@ jobs:
       # the build time is the tag's, so the update check knows which Nightly releases are newer.
       NOTCHEE_BUILT: ${{ needs.plan.outputs.built }}
       TAG: ${{ needs.plan.outputs.tag }}
-      # its own name, icon and single-instance id, so it opens next to a stable settings app instead of focusing it.
-      TAURI_CONFIG: '{"productName":"Notchee Nightly Settings","identifier":"dev.dogukanozen.notchee.nightly.settings","bundle":{"icon":["icons/icon-nightly.ico"]}}'
+      # its own name and icon; it shares the single-instance identifier with Stable because both replace the same install.
+      TAURI_CONFIG: '{"productName":"Notchee Nightly Settings","bundle":{"icon":["icons/icon-nightly.ico"]}}'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # no build cache, as in release.yml: nothing a pull request wrote reaches a published build.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      # Nightly is ahead of the last stable release, so it carries the next patch number; otherwise a Nightly build
-      # following the stable channel would be offered the older stable release as an update.
+      # Nightly is ahead of the last stable release, so it carries the next patch number; switching back to Stable is
+      # handled by channel identity.
       - name: Version
         shell: bash
         env:

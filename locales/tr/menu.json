@@ -5,6 +5,6 @@
   "menu.settings": "Ayarlar",
   "menu.update": "{version} sürümünü al",
   "menu.update_restart": "Güncellemek için yeniden başlat ({version})",
-  "menu.update_install": "{version} sürümünü kur",
+  "menu.update_switch": "Geçmek için yeniden başlat ({version})",
   "menu.quit": "Çıkış"
 }

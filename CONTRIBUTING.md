@@ -131,10 +131,11 @@ If your change touches drawing, animation or idle behavior, include before and a
 ### Releases
 
 There are two channels. **Stable** goes to the Microsoft Store as an MSIX package and to GitHub releases as an
-installer; **Nightly** is a GitHub pre-release built from `main` and never goes to the Store. The channel is set at
-build time (`NOTCHEE_CHANNEL=nightly`, see `crates/core/src/channel.rs`), and the two install side by side. Which
-channel a build learns of updates from is a setting, Stable unless the user picks Nightly; the workflows stamp each
-build with its time (`NOTCHEE_BUILT`) so either build can compare itself with Nightly releases.
+installer; **Nightly** is a GitHub pre-release built from `main` and never goes to the Store. Both GitHub channels
+share one per-user install and settings folder, so switching channels replaces the build in place (`NOTCHEE_CHANNEL=nightly`
+sets the build's channel identity, see `crates/core/src/channel.rs`). Which channel a build learns of updates from is
+a setting, defaulting to the build's own channel; the workflows stamp each build with its time (`NOTCHEE_BUILT`) so
+either build can compare itself with Nightly releases.
 
 - The tag sets the version. Nobody bumps `Cargo.toml` by hand: the build writes the tag's version into the
   workspace, and once the release is out a bot commit (`chore: bump version to …`) brings `main` to it.

@@ -1,4 +1,4 @@
-//! start with Windows: a `Run` entry named after the channel without a package, the manifest's `StartupTask` inside
+//! start with Windows: a shared `Run` entry (`Notchee`) without a package, the manifest's `StartupTask` inside
 //! one. Windows shows a package's startup task only to the app that declares it, the island; the settings app
 //! reaches it by running the island with [`ARG`].
 
@@ -19,7 +19,7 @@ fn command() -> Option<String> {
 }
 
 fn entry() -> HSTRING {
-    HSTRING::from(Channel::current().name())
+    HSTRING::from(Channel::APP_NAME)
 }
 
 /// an entry pointing to another build counts as off.
@@ -134,8 +134,8 @@ mod tests {
     }
 
     #[test]
-    fn the_entry_is_named_after_the_channel() {
-        assert_eq!(entry(), Channel::current().name());
+    fn the_entry_uses_the_shared_app_name() {
+        assert_eq!(entry(), Channel::APP_NAME);
     }
 
     #[test]

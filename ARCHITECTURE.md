@@ -17,9 +17,10 @@ Notchee is two programs that share one settings file:
   changes live.
 - **One exe, two roads.** Builds from GitHub run without a package; the Microsoft Store build runs inside an MSIX
   package. `win::package` asks for the package identity, and the settings folder (the package's `LocalState`),
-  start with Windows (the manifest's `StartupTask`) and opening the settings app (by its AUMID) follow it. The
-  release channel (Stable or Nightly, `core::channel`) is fixed at build time and names the folder and the startup
-  entry, so both channels install side by side.
+  start with Windows (the manifest's `StartupTask`) and opening the settings app (by its AUMID) follow it. GitHub
+  builds share one per-user install, `%APPDATA%\Notchee` and startup entry; the release channel (Stable or Nightly,
+  `core::channel`) is fixed at build time only for display and update comparisons, so switching channels replaces
+  the build in place.
 
 Everything that can be decided without Windows lives in a platform-free core, where it is tested.
 

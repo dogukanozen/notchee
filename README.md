@@ -141,9 +141,9 @@ The installers are per user and need no administrator rights. They are not code-
 before the first run (**More info → Run anyway**); each release has a `SHA256SUMS` file and a build provenance
 attestation to check the download against (`gh attestation verify <file> --repo dogukanozen/notchee`).
 
-Nightly installs next to Stable under its own name, **Notchee Nightly**, with a violet icon and its own settings.
-A build from GitHub shows a card when a newer Stable release is out; to hear about Nightly releases instead,
-choose Nightly under Notices → Updates. Uninstall from Windows **Settings → Apps**.
+GitHub builds share one per-user install and settings folder; Nightly shows a violet icon to tell them apart. You can
+switch between Stable and Nightly in place under **About → Update channel** (the Microsoft Store build stays on Store
+updates). Uninstall from Windows **Settings → Apps**.
 
 ## Build from source
 
@@ -180,7 +180,7 @@ Notchee has no account, no telemetry and no analytics. Settings, caches and an e
 if you attach it to a bug report. Notchee only reads the clipboard, media sessions and devices to show them to you.
 
 Builds from GitHub ask `api.github.com` once a day whether a newer release is out, without a token or anything about
-you; turn it off under Notices → Updates. The Microsoft Store version never asks: the Store updates it.
+you; turn it off under About → Updates. The Microsoft Store version never asks: the Store updates it.
 
 The developer features above are the only ones that read other apps' data, and only for the tools you turn on:
 

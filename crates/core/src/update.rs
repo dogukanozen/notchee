@@ -46,10 +46,9 @@ impl Staged {
         serde_json::to_string(self).map_err(|e| e.to_string())
     }
 
-    /// true when applying this staged installer replaces the running channel in place rather than installing the
-    /// other channel alongside it.
-    pub fn in_place(&self) -> bool {
-        self.channel == Channel::current()
+    /// true when applying this staged installer switches to the other release channel.
+    pub fn switches_channel(&self) -> bool {
+        self.channel != Channel::current()
     }
 }
 
@@ -172,14 +171,23 @@ pub fn hex_decode(hex: &str) -> Option<[u8; 32]> {
     Some(out)
 }
 
-pub fn is_newer(channel: Channel, tag: &str, current_version: &str, current_built: Option<&str>) -> bool {
-    match channel {
+pub fn is_newer(
+    current_channel: Channel,
+    current_version: &str,
+    current_built: Option<&str>,
+    target_channel: Channel,
+    tag: &str,
+) -> bool {
+    match target_channel {
         Channel::Stable => match (tag.strip_prefix('v').and_then(numbers), numbers(current_version)) {
-            (Some(theirs), Some(ours)) => theirs > ours,
+            (Some(theirs), Some(ours)) => current_channel != Channel::Stable || theirs > ours,
             _ => false,
         },
         Channel::Nightly => {
-            is_nightly(tag) && current_built.is_some_and(|b| is_stamp(b) && &tag[NIGHTLY_PREFIX.len()..] > b)
+            is_nightly(tag)
+                && current_built.is_some_and(|b| {
+                    is_stamp(b) && (current_channel != Channel::Nightly || &tag[NIGHTLY_PREFIX.len()..] > b)
+                })
         }
     }
 }
@@ -188,24 +196,26 @@ pub fn due(last: Option<Instant>, now: Instant) -> bool {
     last.is_none_or(|at| now.saturating_duration_since(at) >= EVERY)
 }
 
-/// `latest` is the body of `releases/latest`; it counts when its tag is above `version` (`Cargo.toml`'s).
-pub fn newer_stable(version: &str, latest: &str) -> Option<Release> {
+/// `latest` is the body of `releases/latest`; on Stable it counts when its tag is above `version` (`Cargo.toml`'s),
+/// and on Nightly any valid stable release counts as a switch back.
+pub fn newer_stable(current_channel: Channel, version: &str, latest: &str) -> Option<Release> {
     let entry: Entry = serde_json::from_str(latest).ok()?;
     if entry.draft || entry.prerelease {
         return None;
     }
-    is_newer(Channel::Stable, &entry.tag_name, version, None).then(|| entry.into_release(arch()))
+    is_newer(current_channel, version, None, Channel::Stable, &entry.tag_name).then(|| entry.into_release(arch()))
 }
 
-/// `list` is the body of `releases`; the newest Nightly made after `built` (`YYYYMMDD-HHMM`, when this build was).
-pub fn newer_nightly(built: &str, list: &str) -> Option<Release> {
+/// `list` is the body of `releases`; the newest Nightly made after `built` (`YYYYMMDD-HHMM`, when this build was), or
+/// the newest Nightly overall when switching from Stable.
+pub fn newer_nightly(current_channel: Channel, built: &str, list: &str) -> Option<Release> {
     if !is_stamp(built) {
         return None;
     }
     let entries: Vec<Entry> = serde_json::from_str(list).ok()?;
     entries
         .into_iter()
-        .filter(|e| !e.draft && is_newer(Channel::Nightly, &e.tag_name, "", Some(built)))
+        .filter(|e| !e.draft && is_newer(current_channel, "", Some(built), Channel::Nightly, &e.tag_name))
         .max_by(|a, b| a.tag_name.cmp(&b.tag_name))
         .map(|e| e.into_release(arch()))
 }
@@ -250,28 +260,31 @@ mod tests {
 
     #[test]
     fn a_higher_stable_tag_is_offered() {
-        let found = newer_stable("0.1.0", &latest("v0.2.0")).unwrap();
+        let found = newer_stable(Channel::Stable, "0.1.0", &latest("v0.2.0")).unwrap();
         assert_eq!(found.tag, "v0.2.0");
         assert!(found.url.ends_with("/v0.2.0"));
-        assert!(newer_stable("0.1.9", &latest("v0.1.10")).is_some(), "numbers compare as numbers, not text");
-        assert!(newer_stable("1.0.0", &latest("v2.0.0")).is_some());
+        assert!(
+            newer_stable(Channel::Stable, "0.1.9", &latest("v0.1.10")).is_some(),
+            "numbers compare as numbers, not text"
+        );
+        assert!(newer_stable(Channel::Stable, "1.0.0", &latest("v2.0.0")).is_some());
     }
 
     #[test]
     fn the_same_or_an_older_stable_tag_is_not() {
-        assert_eq!(newer_stable("0.2.0", &latest("v0.2.0")), None);
-        assert_eq!(newer_stable("0.3.0", &latest("v0.2.9")), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.2.0", &latest("v0.2.0")), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.3.0", &latest("v0.2.9")), None);
     }
 
     #[test]
     fn odd_answers_offer_nothing() {
-        assert_eq!(newer_stable("0.1.0", "not json"), None);
-        assert_eq!(newer_stable("0.1.0", r#"{"message":"Not Found"}"#), None);
-        assert_eq!(newer_stable("0.1.0", &latest("nightly-20261208-0300")), None);
-        assert_eq!(newer_stable("0.1.0", &latest("v1.2")), None);
-        assert_eq!(newer_stable("0.1.0", &latest("v1.2.3.4")), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.1.0", "not json"), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.1.0", r#"{"message":"Not Found"}"#), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.1.0", &latest("nightly-20261208-0300")), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.1.0", &latest("v1.2")), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.1.0", &latest("v1.2.3.4")), None);
         let pre = latest("v9.0.0").replace(r#""prerelease":false"#, r#""prerelease":true"#);
-        assert_eq!(newer_stable("0.1.0", &pre), None);
+        assert_eq!(newer_stable(Channel::Stable, "0.1.0", &pre), None);
     }
 
     #[test]
@@ -289,18 +302,30 @@ mod tests {
             {"tag_name":"v9.0.0","html_url":"stable","prerelease":false},
             {"tag_name":"nightly-20261208-1200","html_url":"u8","prerelease":true}
         ]"#;
-        let found = newer_nightly("20261208-0300", list).unwrap();
+        let found = newer_nightly(Channel::Nightly, "20261208-0300", list).unwrap();
         assert_eq!((found.tag.as_str(), found.url.as_str()), ("nightly-20261209-0300", "u9"));
-        assert_eq!(newer_nightly("20261209-0300", list), None);
-        assert_eq!(newer_nightly("20261208-2359", list).unwrap().tag, "nightly-20261209-0300", "any build time works");
+        assert_eq!(newer_nightly(Channel::Nightly, "20261209-0300", list), None);
+        assert_eq!(
+            newer_nightly(Channel::Nightly, "20261208-2359", list).unwrap().tag,
+            "nightly-20261209-0300",
+            "any build time works"
+        );
     }
 
     #[test]
     fn a_build_without_its_time_never_asks_for_nightly() {
         let list = r#"[{"tag_name":"nightly-20261209-0300","html_url":"u","prerelease":true}]"#;
-        assert_eq!(newer_nightly("", list), None);
-        assert_eq!(newer_nightly("nightly-20261208-0300", list), None);
-        assert_eq!(newer_nightly("v0.1.0", list), None);
+        assert_eq!(newer_nightly(Channel::Nightly, "", list), None);
+        assert_eq!(newer_nightly(Channel::Stable, "", list), None);
+        assert_eq!(newer_nightly(Channel::Nightly, "nightly-20261208-0300", list), None);
+        assert_eq!(newer_nightly(Channel::Nightly, "v0.1.0", list), None);
+    }
+
+    #[test]
+    fn switching_channels_allows_downgrades_and_older_build_stamps() {
+        assert_eq!(newer_stable(Channel::Nightly, "0.1.2", &latest("v0.1.1")).unwrap().tag, "v0.1.1");
+        let list = r#"[{"tag_name":"nightly-20261209-0300","html_url":"u9","prerelease":true}]"#;
+        assert_eq!(newer_nightly(Channel::Stable, "20261211-1700", list).unwrap().tag, "nightly-20261209-0300");
     }
 
     #[test]
@@ -401,10 +426,12 @@ mod tests {
             sha256: "aa".repeat(32),
         };
         assert_eq!(Staged::parse(&staged.to_json().unwrap()), Some(staged.clone()));
-        assert_eq!(staged.in_place(), Channel::current() == Channel::Stable);
-        assert!(is_newer(Channel::Stable, "v0.2.0", "0.1.1", None));
-        assert!(!is_newer(Channel::Stable, "v0.1.1", "0.1.1", None));
-        assert!(is_newer(Channel::Nightly, "nightly-20261209-0300", "0.1.1", Some("20261208-0300")));
-        assert!(!is_newer(Channel::Nightly, "nightly-20261209-0300", "0.1.1", None));
+        assert_eq!(staged.switches_channel(), Channel::current() != Channel::Stable);
+        assert!(is_newer(Channel::Stable, "0.1.1", None, Channel::Stable, "v0.2.0"));
+        assert!(!is_newer(Channel::Stable, "0.1.1", None, Channel::Stable, "v0.1.1"));
+        assert!(is_newer(Channel::Nightly, "0.1.2", None, Channel::Stable, "v0.1.1"));
+        assert!(is_newer(Channel::Nightly, "0.1.1", Some("20261208-0300"), Channel::Nightly, "nightly-20261209-0300"));
+        assert!(is_newer(Channel::Stable, "0.1.1", Some("20261211-1700"), Channel::Nightly, "nightly-20261209-0300"));
+        assert!(!is_newer(Channel::Nightly, "0.1.1", None, Channel::Nightly, "nightly-20261209-0300"));
     }
 }

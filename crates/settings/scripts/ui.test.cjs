@@ -100,9 +100,10 @@ let saved = [],
   inFlight = 0,
   maxInFlight = 0,
   nextHotkey = null,
+  buildChannel = 'stable',
   readyResult = null,
   checkResult = { status: 'up_to_date' },
-  applyResult = { in_place: true },
+  applyResult = null,
   checkCalls = [],
   applyCalls = 0,
   openCalls = 0;
@@ -140,6 +141,7 @@ const backend = {
     if (name === 'load') return structuredClone(initial);
     if (name === 'displays' || name === 'apps' || name === 'icons') return [];
     if (name === 'record_hotkey') return nextHotkey;
+    if (name === 'build_channel') return buildChannel;
     if (name === 'ready_update') return readyResult;
     if (name === 'check_updates') {
       checkCalls.push(args.channel);
@@ -469,47 +471,52 @@ for (const [, src] of fs
   assert.equal(el('#updates-github').hidden, false);
   assert.equal(on(channels), 'stable', 'updates come from Stable unless picked');
   assert.ok(!channels[1].disabled);
-  await light(channels[1], 'picking Nightly saves');
-  assert.equal(saved.at(-1).notices.update_channel, 'nightly');
-  await light(el('#updates-switch'), 'turning updates off saves');
-  assert.equal(saved.at(-1).notices.updates, false);
-  assert.ok(!channels[0].disabled, 'manual checks still use the channel when daily cards are off');
-  assert.ok(!channels[1].disabled);
-  checkResult = { status: 'up_to_date' };
-  await el('#check-updates').listeners.click();
-  assert.equal(checkCalls.at(-1), 'nightly');
-  assert.equal(el('#update-status').textContent, "You're up to date.");
-  assert.equal(el('#open-update').hidden, true);
-  assert.equal(el('#check-updates').disabled, false);
-  assert.equal(el('#update-status').classList.contains('error'), false);
-  checkResult = { status: 'available', version: '2026-12-10' };
-  await el('#check-updates').listeners.click();
-  assert.equal(el('#update-status').textContent, '2026-12-10 is available.');
-  assert.equal(el('#open-update').hidden, false);
-  assert.equal(el('#apply-update').hidden, true);
-  await el('#open-update').listeners.click();
-  assert.equal(openCalls, 1);
   checkResult = async () => {
     events['update-progress']({ stage: 'downloading', version: '2026-12-10', percent: 45 });
     assert.equal(el('#update-status').textContent, 'Downloading 2026-12-10… 45%');
     assert.equal(el('#check-updates').disabled, true);
     events['update-progress']({ stage: 'verifying', version: '2026-12-10', percent: null });
     assert.equal(el('#update-status').textContent, 'Verifying 2026-12-10…');
-    return { status: 'ready', version: '2026-12-10', in_place: false };
+    return { status: 'ready', version: '2026-12-10', switching: true };
   };
-  await el('#check-updates').listeners.click();
-  assert.equal(el('#update-status').textContent, '2026-12-10 is ready. It will install alongside this build.');
+  await light(channels[1], 'picking Nightly saves');
+  assert.equal(saved.at(-1).notices.update_channel, 'nightly');
+  while (checkCalls.length === 0 || el('#apply-update').hidden) await new Promise(r => setTimeout(r, 2));
+  assert.equal(checkCalls.at(-1), 'nightly', 'switching to the other channel checks and stages automatically');
+  assert.equal(el('#update-status').textContent, '2026-12-10 is ready to install.');
   assert.equal(el('#apply-update').hidden, false);
-  assert.equal(el('#apply-update').textContent, 'Install 2026-12-10');
+  assert.equal(el('#apply-update').textContent, 'Restart to switch');
   assert.equal(el('#open-update').hidden, true);
-  applyResult = { in_place: false };
+  applyResult = null;
   await el('#apply-update').listeners.click();
   assert.equal(applyCalls, 1);
-  assert.equal(el('#apply-update').hidden, true);
+  assert.equal(el('#apply-update').hidden, false);
+  assert.equal(el('#apply-update').disabled, true, 'stays in installing state while the app exits');
+  await light(el('#updates-switch'), 'turning updates off saves');
+  assert.equal(saved.at(-1).notices.updates, false);
+  assert.ok(!channels[0].disabled, 'manual checks still use the channel when daily cards are off');
+  assert.ok(!channels[1].disabled);
+  const callsBeforeBack = checkCalls.length;
   await light(channels[0], 'picking Stable resets update check status');
+  assert.equal(checkCalls.length, callsBeforeBack, 'returning to the running channel stays idle');
   assert.equal(el('#open-update').hidden, true);
+  assert.equal(el('#apply-update').hidden, true);
   assert.equal(el('#update-status').textContent, 'Check GitHub for a newer release.');
-  checkResult = { status: 'ready', version: '0.2.0', in_place: true };
+  checkResult = { status: 'up_to_date' };
+  await el('#check-updates').listeners.click();
+  assert.equal(checkCalls.at(-1), 'stable');
+  assert.equal(el('#update-status').textContent, "You're up to date.");
+  assert.equal(el('#open-update').hidden, true);
+  assert.equal(el('#check-updates').disabled, false);
+  assert.equal(el('#update-status').classList.contains('error'), false);
+  checkResult = { status: 'available', version: '0.2.0' };
+  await el('#check-updates').listeners.click();
+  assert.equal(el('#update-status').textContent, '0.2.0 is available.');
+  assert.equal(el('#open-update').hidden, false);
+  assert.equal(el('#apply-update').hidden, true);
+  await el('#open-update').listeners.click();
+  assert.equal(openCalls, 1);
+  checkResult = { status: 'ready', version: '0.2.0', switching: false };
   await el('#check-updates').listeners.click();
   assert.equal(el('#update-status').textContent, '0.2.0 is ready to install.');
   assert.equal(el('#apply-update').textContent, 'Restart to update');
@@ -645,9 +652,11 @@ for (const [, src] of fs
     call: async cmd =>
       cmd === 'packaged'
         ? false
-        : cmd === 'ready_update'
-          ? { channel: 'stable', version: '0.2.0', in_place: true }
-          : null,
+        : cmd === 'build_channel'
+          ? 'stable'
+          : cmd === 'ready_update'
+            ? { channel: 'stable', version: '0.2.0', switching: false }
+            : null,
     t: (k, a = {}) =>
       k === 'about.updates.restart'
         ? 'Restart to update'
@@ -664,6 +673,42 @@ for (const [, src] of fs
   assert.equal(stagedEl('#apply-update').hidden, false);
   assert.equal(stagedEl('#apply-update').textContent, 'Restart to update');
   assert.equal(stagedEl('#update-status').textContent, '0.2.0 is ready to install.');
+  const nightlyEls = new Map();
+  const nightlyEl = id => (nightlyEls.has(id) ? nightlyEls.get(id) : nightlyEls.set(id, new Element()).get(id));
+  const nightlyPages = [];
+  vm.runInNewContext(fs.readFileSync(path.join(ui, 'pages/about.js'), 'utf8'), {
+    window: { pages: nightlyPages },
+    backend: { version: async () => '0.1.2', on() {} },
+  });
+  const nightlyAbout = nightlyPages[0]({
+    $: nightlyEl,
+    call: async cmd =>
+      cmd === 'packaged'
+        ? false
+        : cmd === 'build_channel'
+          ? 'nightly'
+          : cmd === 'ready_update'
+            ? { channel: 'stable', version: '0.1.1', switching: true }
+            : null,
+    t: (k, a = {}) =>
+      k === 'about.version_nightly'
+        ? `Version ${a.version} (Nightly)`
+        : k === 'about.updates.switch'
+          ? 'Restart to switch'
+          : k === 'about.updates.ready'
+            ? `${a.version} is ready to install.`
+            : k,
+    save() {},
+    status() {},
+    segs: () => () => {},
+    settings: { notices: { update_channel: 'stable' } },
+  });
+  await nightlyAbout.load();
+  nightlyAbout.render();
+  assert.equal(nightlyEl('#about-sub').textContent, 'Version 0.1.2 (Nightly)');
+  assert.equal(nightlyEl('#apply-update').hidden, false);
+  assert.equal(nightlyEl('#apply-update').textContent, 'Restart to switch');
+  assert.equal(nightlyEl('#update-status').textContent, '0.1.1 is ready to install.');
   console.log('UI handlers: live settings updates, language switch and serialized save snapshots passed.');
 })().catch(e => {
   console.error(e);

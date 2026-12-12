@@ -72,11 +72,16 @@ fn packaged() -> bool {
     notchee_win::package::packaged()
 }
 
+#[tauri::command]
+fn build_channel() -> Channel {
+    Channel::current()
+}
+
 #[derive(Serialize)]
 struct ReadyInfo {
     channel: Channel,
     version: String,
-    in_place: bool,
+    switching: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -91,14 +96,9 @@ struct UpdateProgress {
 enum UpdateCheck {
     UpToDate,
     LocalBuild,
-    Ready { version: String, in_place: bool },
+    Ready { version: String, switching: bool },
     Available { version: String },
     DownloadFailed { version: String },
-}
-
-#[derive(Serialize)]
-struct ApplyOutcome {
-    in_place: bool,
 }
 
 #[tauri::command]
@@ -116,7 +116,7 @@ fn ready_update() -> Option<ReadyInfo> {
     let info = ReadyInfo {
         channel: staged.channel,
         version: notchee_core::update::label(&staged.tag),
-        in_place: staged.in_place(),
+        switching: staged.switches_channel(),
     };
     *READY_UPDATE.lock().unwrap() = Some(staged);
     Some(info)
@@ -165,9 +165,9 @@ async fn check_updates(app: tauri::AppHandle, channel: Channel) -> Result<Update
             .await;
             match staged {
                 Ok(staged) => {
-                    let in_place = staged.in_place();
+                    let switching = staged.switches_channel();
                     *READY_UPDATE.lock().unwrap() = Some(staged);
-                    Ok(UpdateCheck::Ready { version, in_place })
+                    Ok(UpdateCheck::Ready { version, switching })
                 }
                 Err(e) => {
                     notchee_win::report!("[Update] download failed: {e}");
@@ -196,7 +196,7 @@ async fn check_updates(app: tauri::AppHandle, channel: Channel) -> Result<Update
 }
 
 #[tauri::command]
-async fn apply_update(app: tauri::AppHandle) -> Result<ApplyOutcome, String> {
+async fn apply_update(app: tauri::AppHandle) -> Result<(), String> {
     if notchee_win::package::packaged() {
         return Err("Store builds update through the Microsoft Store".into());
     }
@@ -206,21 +206,16 @@ async fn apply_update(app: tauri::AppHandle) -> Result<ApplyOutcome, String> {
         .clone()
         .or_else(|| notchee_win::update::load_ready(None, env!("CARGO_PKG_VERSION")))
         .ok_or_else(|| "no update is ready".to_owned())?;
-    let in_place = staged.in_place();
     let result = blocking(move || notchee_win::update::apply(&staged)).await;
     match result {
         Ok(()) => {
             *READY_UPDATE.lock().unwrap() = None;
-            if !in_place {
-                notchee_win::update::clear_staged();
-            } else {
-                // let the IPC response return before exiting while the silent installer replaces the files.
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                    app.exit(0);
-                });
-            }
-            Ok(ApplyOutcome { in_place })
+            // let the IPC response return before exiting while the silent installer replaces the files.
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                app.exit(0);
+            });
+            Ok(())
         }
         Err(e) => {
             notchee_win::report!("[Update] install failed: {e}");
@@ -402,6 +397,7 @@ fn main() {
             startup_enabled,
             set_startup,
             packaged,
+            build_channel,
             ready_update,
             check_updates,
             apply_update,

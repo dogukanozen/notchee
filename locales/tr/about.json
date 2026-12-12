@@ -1,6 +1,7 @@
 {
   "about": "Hakkında",
   "about.version": "Sürüm {version}",
+  "about.version_nightly": "Sürüm {version} (Nightly)",
   "about.tour": "Tanıtım",
   "about.tour.show": "Göster",
   "about.file": "Ayar dosyası",
@@ -19,9 +20,8 @@
   "about.updates.up_to_date": "Güncelsin.",
   "about.updates.available": "{version} sürümü hazır.",
   "about.updates.ready": "{version} kuruluma hazır.",
-  "about.updates.ready_side_by_side": "{version} hazır. Bu sürümün yanına kurulur.",
   "about.updates.restart": "Güncellemek için yeniden başlat",
-  "about.updates.install": "{version} sürümünü kur",
+  "about.updates.switch": "Geçmek için yeniden başlat",
   "about.updates.installing": "{version} kuruluyor…",
   "about.updates.download_failed": "{version} hazırlanamadı. İstersen sürüm sayfasını açabilirsin.",
   "about.updates.local": "Yerel derlemeler Nightly ile karşılaştırılamaz.",
@@ -30,7 +30,7 @@
   "about.updates.notify": "Güncelleme bildirimleri",
   "about.updates.notify.detail": "GitHub'da yeni sürüm çıkınca adada kart göster. Günde bir kez bakılır.",
   "about.update_channel": "Güncelleme kanalı",
-  "about.update_channel.detail": "Stable test edilmiş sürümleri alır. Nightly her gece en yeni koddan derlenir, bozulabilir; Stable'ın yanına kurulur.",
+  "about.update_channel.detail": "Stable test edilmiş sürümleri alır. Nightly her gece en yeni koddan derlenir ve bozulabilir. Kanal değiştirince bu kurulumun üstüne yazılır, ayarların korunur.",
   "about.update_channel.stable": "Stable",
   "about.update_channel.nightly": "Nightly"
 }

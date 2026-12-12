@@ -63,10 +63,10 @@ pub fn menu_label() -> Option<String> {
     match current_found()? {
         Found::Ready(staged) => {
             let version = update::label(&staged.tag);
-            Some(if staged.in_place() {
-                t!("menu.update_restart", version = version)
+            Some(if staged.switches_channel() {
+                t!("menu.update_switch", version = version)
             } else {
-                t!("menu.update_install", version = version)
+                t!("menu.update_restart", version = version)
             })
         }
         Found::Manual(release) => Some(t!("menu.update", version = update::label(&release.tag))),
@@ -79,18 +79,15 @@ fn open_page(url: &str) {
     }
 }
 
-/// applies a verified staged installer silently (restarting if same channel), or falls back to the release page.
+/// applies a verified staged installer silently and exits so it can replace the exe in place, or falls back to
+/// the release page.
 pub fn act() {
     let Some(found) = current_found() else { return };
     match found {
         Found::Ready(staged) => match notchee_win::update::apply(&staged) {
-            Ok(()) if staged.in_place() => {
+            Ok(()) => {
                 // SAFETY: posted from the window thread to exit cleanly so the silent installer can replace the exe.
                 unsafe { PostQuitMessage(0) };
-            }
-            Ok(()) => {
-                notchee_win::update::clear_staged();
-                *FOUND.lock().unwrap() = None;
             }
             Err(e) => {
                 notchee_win::report!("[Update] install failed: {e}");

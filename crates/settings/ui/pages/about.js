@@ -15,30 +15,34 @@
 
   let version = '';
   let packaged = false;
+  let buildChannel = 'stable';
   let staged = null;
   let checkSeq = 0;
   let checkState = { kind: 'idle' };
   let lastChannel;
 
-  const channel = () => app.settings.notices?.update_channel ?? 'stable';
+  const channel = () => app.settings.notices?.update_channel ?? buildChannel;
   const updatesOn = () => app.settings.notices?.updates ?? true;
 
   function syncStaged() {
     if (staged && staged.channel === channel()) {
-      checkState = { kind: 'ready', version: staged.version, in_place: staged.in_place };
+      checkState = { kind: 'ready', version: staged.version, switching: staged.switching };
     } else {
       checkState = { kind: 'idle' };
     }
   }
 
-  function resetCheck() {
+  function onChannelChanged() {
     lastChannel = channel();
     checkSeq++;
     syncStaged();
     renderUpdateStatus();
+    if (!packaged && checkState.kind === 'idle' && lastChannel !== buildChannel) runCheck();
   }
 
-  const renderChannel = app.segs({ 'update-channel-seg': ['notices', 'update_channel', 'stable'] }, () => resetCheck());
+  const renderChannel = app.segs({ 'update-channel-seg': ['notices', 'update_channel', 'stable'] }, () =>
+    onChannelChanged(),
+  );
 
   function renderUpdateStatus() {
     let text;
@@ -51,10 +55,7 @@
     else if (checkState.kind === 'verifying') text = t('about.updates.verifying', { version: checkState.version });
     else if (checkState.kind === 'up_to_date') text = t('about.updates.up_to_date');
     else if (checkState.kind === 'local_build') text = t('about.updates.local');
-    else if (checkState.kind === 'ready')
-      text = checkState.in_place
-        ? t('about.updates.ready', { version: checkState.version })
-        : t('about.updates.ready_side_by_side', { version: checkState.version });
+    else if (checkState.kind === 'ready') text = t('about.updates.ready', { version: checkState.version });
     else if (checkState.kind === 'installing') text = t('about.updates.installing', { version: checkState.version });
     else if (checkState.kind === 'available') text = t('about.updates.available', { version: checkState.version });
     else if (checkState.kind === 'download_failed')
@@ -70,9 +71,7 @@
     applyBtn.hidden = !ready;
     applyBtn.disabled = checkState.kind === 'installing';
     if (ready) {
-      applyBtn.textContent = checkState.in_place
-        ? t('about.updates.restart')
-        : t('about.updates.install', { version: checkState.version });
+      applyBtn.textContent = checkState.switching ? t('about.updates.switch') : t('about.updates.restart');
     }
     openBtn.hidden = checkState.kind !== 'available' && checkState.kind !== 'download_failed';
   }
@@ -93,7 +92,7 @@
     save();
   });
 
-  checkBtn.addEventListener('click', async () => {
+  async function runCheck() {
     const cur = channel();
     const seq = ++checkSeq;
     checkState = { kind: 'checking' };
@@ -102,8 +101,8 @@
       const reply = await call('check_updates', { channel: cur });
       if (seq !== checkSeq) return;
       if (reply?.status === 'ready') {
-        staged = { channel: cur, version: reply.version, in_place: reply.in_place };
-        checkState = { kind: 'ready', version: reply.version, in_place: reply.in_place };
+        staged = { channel: cur, version: reply.version, switching: reply.switching };
+        checkState = { kind: 'ready', version: reply.version, switching: reply.switching };
       } else if (reply?.status === 'available') {
         if (staged?.channel === cur) staged = null;
         checkState = { kind: 'available', version: reply.version };
@@ -121,20 +120,17 @@
       checkState = { kind: 'error' };
     }
     renderUpdateStatus();
-  });
+  }
+
+  checkBtn.addEventListener('click', runCheck);
 
   applyBtn.addEventListener('click', async () => {
     if (checkState.kind !== 'ready') return;
     const version = checkState.version;
-    checkState = { kind: 'installing', version };
+    checkState = { kind: 'installing', version, switching: checkState.switching };
     renderUpdateStatus();
     try {
-      const outcome = await call('apply_update');
-      if (!outcome?.in_place) {
-        staged = null;
-        checkState = { kind: 'idle' };
-        renderUpdateStatus();
-      }
+      await call('apply_update');
     } catch {
       staged = null;
       checkState = { kind: 'download_failed', version };
@@ -146,10 +142,17 @@
 
   return {
     async load() {
-      [version, packaged, staged] = await Promise.all([backend.version(), call('packaged'), call('ready_update')]);
+      [version, packaged, buildChannel, staged] = await Promise.all([
+        backend.version(),
+        call('packaged'),
+        call('build_channel'),
+        call('ready_update'),
+      ]);
+      buildChannel ||= 'stable';
     },
     render() {
-      $('#about-sub').textContent = t('about.version', { version });
+      $('#about-sub').textContent =
+        buildChannel === 'nightly' ? t('about.version_nightly', { version }) : t('about.version', { version });
       $('#updates-store').hidden = !packaged;
       $('#updates-github').hidden = packaged;
       updatesSw.setAttribute('aria-checked', updatesOn());

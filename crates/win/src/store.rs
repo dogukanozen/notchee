@@ -1,4 +1,4 @@
-//! the settings file: `%APPDATA%\<channel>\` without a package, the package's own folder inside one.
+//! the settings file: `%APPDATA%\Notchee\` without a package, the package's own folder inside one.
 
 use std::io;
 use std::path::PathBuf;
@@ -24,11 +24,11 @@ pub fn path() -> Option<PathBuf> {
     if package::packaged() {
         return package::local_state().map(|d| d.join(FILE));
     }
-    unpackaged(Channel::current())
+    unpackaged()
 }
 
-fn unpackaged(channel: Channel) -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(channel.name()).join(FILE))
+fn unpackaged() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(Channel::APP_NAME).join(FILE))
 }
 
 /// a Store install that has no settings yet copies the ones a GitHub build left; that file stays as it was, so going
@@ -37,7 +37,7 @@ pub fn adopt() {
     if !package::packaged() {
         return;
     }
-    let (Some(file), Some(earlier)) = (path(), unpackaged(Channel::Stable)) else { return };
+    let (Some(file), Some(earlier)) = (path(), unpackaged()) else { return };
     if file.exists() || !earlier.exists() {
         return;
     }
