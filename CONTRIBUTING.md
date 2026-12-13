@@ -139,10 +139,10 @@ either build can compare itself with Nightly releases.
 
 - The tag sets the version. Nobody bumps `Cargo.toml` by hand: the build writes the tag's version into the
   workspace, and once the release is out a bot commit (`chore: bump version to …`) brings `main` to it.
-- `.github/workflows/store-train.yml` runs every Wednesday at 17:00 UTC: the newest Nightly that has been out for
-  three days becomes the next patch tag, its release is published, and the package goes to the Microsoft Store with
-  the `feat` and `fix` commits since the last tag as "What's new". The repository variable `STORE_TRAIN=off` skips a
-  week. If the previous Store submission is still in certification, the Store job fails; re-run it once that one
+- `.github/workflows/store-train.yml` runs every Wednesday and Saturday at 17:17 UTC: the newest Nightly that has
+  been out for three days becomes the next patch tag, its release is published, and the package goes to the Microsoft
+  Store with the `feat` and `fix` commits since the last tag as "What's new". The repository variable `STORE_TRAIN=off`
+  pauses it. If the previous Store submission is still in certification, the Store job fails; re-run it once that one
   is through.
 - Minor and major releases are tagged by hand: pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which
   tests and builds both architectures and leaves a draft release with the installers, `SHA256SUMS`,

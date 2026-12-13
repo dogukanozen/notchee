@@ -5,7 +5,8 @@ name: nightly
 # The tags stay out of `v*`, so the release workflow and the tag rules for stable releases don't apply to them.
 on:
   schedule:
-    - cron: "0 0 * * *" # 00:00 UTC
+    # off the hour and before 00:00 UTC to avoid the midnight scheduler backlog
+    - cron: "23 23 * * *" # 23:23 UTC
   workflow_dispatch:
 
 permissions: {}

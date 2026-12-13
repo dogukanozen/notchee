@@ -1,14 +1,15 @@
 name: store train
 
-# every Wednesday the newest Nightly that has been out for at least three days becomes the next patch release: the
-# train tags its commit, builds and publishes it through release.yml, and sends the package to the Microsoft Store
-# with the feat and fix commits since the last tag as "What's new". Minor and major releases are tagged by hand. Set
-# the repository variable STORE_TRAIN to `off` to skip a week. The Store credentials (an Entra app with the Manager
-# role in Partner Center) are in the `store` environment, which only `main` can use; MSSTORE_PRODUCT_ID is the
-# Store ID.
+# every Wednesday and Saturday the newest Nightly that has been out for at least three days becomes the next patch
+# release: the train tags its commit, builds and publishes it through release.yml, and sends the package to the
+# Microsoft Store with the feat and fix commits since the last tag as "What's new". Minor and major releases are
+# tagged by hand. Set the repository variable STORE_TRAIN to `off` to pause the train. The Store credentials (an Entra
+# app with the Manager role in Partner Center) are in the `store` environment, which only `main` can use;
+# MSSTORE_PRODUCT_ID is the Store ID.
 on:
   schedule:
-    - cron: "0 17 * * 3" # Wednesday 17:00 UTC
+    # off the hour to avoid the top-of-the-hour scheduler backlog
+    - cron: "17 17 * * 3,6" # Wednesday and Saturday 17:17 UTC
   workflow_dispatch:
 
 permissions: {}
