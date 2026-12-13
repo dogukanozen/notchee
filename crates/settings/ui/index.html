@@ -338,7 +338,7 @@
         <div id="updates-github">
           <div class="group">
             <div class="row">
-              <div class="row-text"><div class="row-title" data-i18n="about.updates"></div><div class="row-sub" id="update-status" data-i18n="about.updates.check_detail"></div></div>
+              <div class="row-text"><div class="row-title" data-i18n="about.updates"></div><div class="row-sub" id="update-status" hidden></div></div>
               <div class="row-acts">
                 <button class="btn primary" id="apply-update" hidden></button>
                 <button class="btn primary" id="open-update" hidden data-i18n="about.updates.open"></button>
@@ -346,15 +346,15 @@
               </div>
             </div>
             <div class="row">
-              <div class="row-text"><div class="row-title" data-i18n="about.updates.notify"></div><div class="row-sub" data-i18n="about.updates.notify.detail"></div></div>
+              <div class="row-text"><div class="row-title" data-i18n="about.updates.notify"></div></div>
               <button class="switch" id="updates-switch" role="switch" aria-checked="true" data-i18n-label="about.updates.notify"></button>
             </div>
-          </div>
-          <div class="group choice" id="update-channel-group">
-            <div class="row-title" data-i18n="about.update_channel"></div><div class="row-sub" data-i18n="about.update_channel.detail"></div>
-            <div class="cards two" id="update-channel-seg">
-              <button data-v="stable"><span data-i18n="about.update_channel.stable"></span></button>
-              <button data-v="nightly"><span data-i18n="about.update_channel.nightly"></span></button>
+            <div class="row">
+              <div class="row-text"><div class="row-title" data-i18n="about.update_channel"></div></div>
+              <div class="seg" id="update-channel-seg">
+                <button data-v="stable"><span data-i18n="about.update_channel.stable"></span></button>
+                <button data-v="nightly"><span data-i18n="about.update_channel.nightly"></span></button>
+              </div>
             </div>
           </div>
         </div>
@@ -368,11 +368,11 @@
             <button class="btn" id="edit-file" data-i18n="common.open"></button>
           </div>
           <div class="row">
-            <div class="row-text"><div class="row-title" data-i18n="about.folder"></div><div class="row-sub" data-i18n="about.folder.detail"></div></div>
+            <div class="row-text"><div class="row-title" data-i18n="about.folder"></div></div>
             <button class="btn" id="show-file" data-i18n="common.show"></button>
           </div>
           <div class="row">
-            <div class="row-text"><div class="row-title" data-i18n="about.log"></div><div class="row-sub" data-i18n="about.log.detail"></div></div>
+            <div class="row-text"><div class="row-title" data-i18n="about.log"></div></div>
             <button class="btn" id="show-log" data-i18n="common.show"></button>
           </div>
         </div>

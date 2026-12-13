@@ -3,7 +3,7 @@
   "menu.hide": "Hide",
   "menu.lock": "Lock",
   "menu.settings": "Settings",
-  "menu.update": "Get {version}",
+  "menu.update": "Download {version}",
   "menu.update_restart": "Restart to update ({version})",
   "menu.update_switch": "Restart to switch ({version})",
   "menu.quit": "Quit"

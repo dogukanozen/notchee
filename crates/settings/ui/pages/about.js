@@ -45,7 +45,7 @@
   );
 
   function renderUpdateStatus() {
-    let text;
+    let text = '';
     if (checkState.kind === 'checking') text = t('about.updates.checking');
     else if (checkState.kind === 'downloading')
       text =
@@ -61,13 +61,14 @@
     else if (checkState.kind === 'download_failed')
       text = t('about.updates.download_failed', { version: checkState.version });
     else if (checkState.kind === 'error') text = t('about.updates.failed');
-    else text = t('about.updates.check_detail');
     updateStatus.textContent = text;
+    updateStatus.hidden = !text;
     updateStatus.classList.toggle('error', checkState.kind === 'error' || checkState.kind === 'download_failed');
 
     const busy = ['checking', 'downloading', 'verifying', 'installing'].includes(checkState.kind);
-    checkBtn.disabled = busy;
     const ready = checkState.kind === 'ready' || checkState.kind === 'installing';
+    checkBtn.hidden = ready;
+    checkBtn.disabled = busy;
     applyBtn.hidden = !ready;
     applyBtn.disabled = checkState.kind === 'installing';
     if (ready) {

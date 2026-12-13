@@ -3,7 +3,7 @@
   "menu.hide": "Gizle",
   "menu.lock": "Kilitle",
   "menu.settings": "Ayarlar",
-  "menu.update": "{version} sürümünü al",
+  "menu.update": "{version} sürümünü indir",
   "menu.update_restart": "Güncellemek için yeniden başlat ({version})",
   "menu.update_switch": "Geçmek için yeniden başlat ({version})",
   "menu.quit": "Çıkış"
