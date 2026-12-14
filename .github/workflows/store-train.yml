@@ -77,7 +77,7 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             tag -a "$tag" -m "store train: $candidate" "$sha"
           git push -q "$remote" "refs/tags/$tag"
-          for attempt in $(seq 24); do
+          for _ in $(seq 24); do
             runs=$(gh run list --workflow release.yml --event push --branch "$tag" --json databaseId --jq '.[].databaseId')
             [ -n "$runs" ] && break
             sleep 5
