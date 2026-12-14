@@ -29,6 +29,7 @@ jobs:
       deployment: false # only reads the key; a tag is not a deployment
     permissions:
       contents: read
+      actions: write # cancel the release run the tag push starts
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
     steps:
@@ -59,8 +60,8 @@ jobs:
           IFS=. read -r major minor patch <<< "${last#v}"
           tag="v$major.$minor.$((patch + 1))"
           # the workflow token can't create a ref to a commit whose workflow files differ from main's, and the
-          # candidate is days old, so the tag goes out with the deploy key. Its message tells release.yml to leave
-          # it to the build below.
+          # candidate is days old, so the tag goes out with the deploy key. That push starts release.yml from the
+          # tagged commit as a draft build; it is cancelled, since the build below publishes the same tag.
           if [ -z "$KEY" ]; then
             echo "::error::VERSION_PUSH_KEY is not set in the release environment, so the train can't tag."
             exit 1
@@ -76,6 +77,17 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             tag -a "$tag" -m "store train: $candidate" "$sha"
           git push -q "$remote" "refs/tags/$tag"
+          for attempt in $(seq 24); do
+            runs=$(gh run list --workflow release.yml --event push --branch "$tag" --json databaseId --jq '.[].databaseId')
+            [ -n "$runs" ] && break
+            sleep 5
+          done
+          if [ -z "$runs" ]; then
+            echo "::warning::The release run for the $tag push didn't show up; if it does, cancel it by hand."
+          fi
+          for run in $runs; do
+            gh run cancel "$run" || echo "::warning::Run $run could not be cancelled."
+          done
           echo "::notice::$tag is $candidate ($sha)."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -84,6 +96,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.tag != ''
     uses: ./.github/workflows/release.yml # zizmor: ignore[self-repository] the form actionlint and GitHub's docs use
+    # without it the version job doesn't see VERSION_PUSH_KEY in the release environment.
+    secrets: inherit # zizmor: ignore[secrets-inherit] release.yml is this repository's own workflow
     with:
       tag: ${{ needs.plan.outputs.tag }}
       publish: true
@@ -127,8 +141,9 @@ jobs:
             echo "::error::The repository variable MSSTORE_PRODUCT_ID is not set."
             exit 1
           fi
-          msstore settings --enableTelemetry false
+          # reconfigure is the one command msstore runs before it has a seller; `settings` needs one too.
           msstore reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET"
+          msstore settings --enableTelemetry false
       # a draft first: `publish` rebuilds the draft from the last published submission, so "What's new" goes in after.
       - name: Package
         shell: bash

@@ -36,41 +36,8 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  # the Store train pushes its tag with the deploy key, which starts this workflow too; that run steps aside, since the
-  # train builds and publishes the same tag itself.
-  gate:
-    name: gate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      build: ${{ steps.gate.outputs.build }}
-    steps:
-      - id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          message=
-          if [ "$EVENT" = push ]; then
-            object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq 'select(.object.type == "tag") | .object.sha')
-            if [ -n "$object" ]; then
-              message=$(gh api "repos/$GH_REPO/git/tags/$object" --jq .message)
-            fi
-          fi
-          if [[ "$message" == "store train:"* ]]; then
-            echo "::notice::$TAG belongs to the Store train, which builds it."
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
-
   build:
     name: build (${{ matrix.arch }})
-    needs: gate
-    if: needs.gate.outputs.build == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
