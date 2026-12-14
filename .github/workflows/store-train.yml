@@ -24,8 +24,11 @@ jobs:
     if: github.ref == 'refs/heads/main' && vars.STORE_TRAIN != 'off'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    environment:
+      name: release
+      deployment: false # only reads the key; a tag is not a deployment
     permissions:
-      contents: write # create the tag
+      contents: read
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
     steps:
@@ -33,6 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          KEY: ${{ secrets.VERSION_PUSH_KEY }}
         run: |
           cutoff=nightly-$(date -u -d '3 days ago' +%Y%m%d-%H%M)
           candidate=$(gh release list --limit 100 --json tagName --jq '.[].tagName | select(startswith("nightly-"))' |
@@ -54,8 +58,24 @@ jobs:
           fi
           IFS=. read -r major minor patch <<< "${last#v}"
           tag="v$major.$minor.$((patch + 1))"
-          # a tag made with this workflow's token doesn't start release.yml, so the build below is the only one.
-          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null
+          # the workflow token can't create a ref to a commit whose workflow files differ from main's, and the
+          # candidate is days old, so the tag goes out with the deploy key. Its message tells release.yml to leave
+          # it to the build below.
+          if [ -z "$KEY" ]; then
+            echo "::error::VERSION_PUSH_KEY is not set in the release environment, so the train can't tag."
+            exit 1
+          fi
+          install -m 600 /dev/null "$RUNNER_TEMP/key"
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          remote="git@github.com:$GH_REPO.git"
+          git init -q "$RUNNER_TEMP/repo"
+          cd "$RUNNER_TEMP/repo"
+          git fetch -q --depth=1 "$remote" "$sha"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$tag" -m "store train: $candidate" "$sha"
+          git push -q "$remote" "refs/tags/$tag"
           echo "::notice::$tag is $candidate ($sha)."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
