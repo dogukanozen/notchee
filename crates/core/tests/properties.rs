@@ -120,18 +120,53 @@ fn lands(path: &[f32], target: f32, epsilon: f32) -> bool {
     if first == last { (last - target).abs() < epsilon } else { last == target }
 }
 
+fn spring_lands(from: f32, to: f32, epsilon: f32, params: SpringParams) -> Result<(), TestCaseError> {
+    let mut s = Spring::new(from, params, epsilon);
+    s.animate_to(to, params);
+    let path = s.trajectory();
+    prop_assert_eq!(path[0], from);
+    prop_assert!(lands(&path, to, epsilon), "{path:?} -> {to}");
+    prop_assert!(path.iter().all(|v| v.is_finite()));
+    prop_assert!(path.len() < (20.0 / SAMPLE_STEP) as usize, "{} frames", path.len());
+    Ok(())
+}
+
+fn hooks_come_and_go(user: Map<String, Value>, newline: bool) -> Result<(), TestCaseError> {
+    let mut text = serde_json::to_string_pretty(&Value::Object(user.clone())).unwrap();
+    if newline {
+        text.push('\n');
+    }
+    prop_assert_eq!(agent::set_hooks(Some(&text), None), Ok(None), "removing from a file without them is a no-op");
+
+    let installed = agent::set_hooks(Some(&text), Some(EXE)).unwrap().expect("installing changes the file");
+    prop_assert_eq!(installed.ends_with('\n'), newline);
+    prop_assert_eq!(agent::set_hooks(Some(&installed), Some(EXE)), Ok(None), "installing twice is a no-op");
+
+    let removed = agent::set_hooks(Some(&installed), None).unwrap().expect("removing changes the file");
+    prop_assert_eq!(serde_json::from_str::<Value>(&removed).unwrap(), Value::Object(user));
+    Ok(())
+}
+
+// cases that once failed, kept as plain tests so they still run whatever the generator produces.
+
+#[test]
+fn a_fast_bouncy_spring_over_a_tiny_distance_lands() {
+    spring_lands(0.038504306, 0.039007854, 0.001, SpringParams::new(0.05, 0.3)).unwrap();
+}
+
+#[test]
+fn a_hook_group_without_a_matcher_comes_and_goes() {
+    let user = json!({ "hooks": { "Notification": [{ "hooks": [{ "type": "command", "command": "a" }] }] } });
+    let Value::Object(user) = user else { unreachable!() };
+    hooks_come_and_go(user, false).unwrap();
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 
     #[test]
     fn a_spring_path_is_finite_and_lands_on_target((from, to, epsilon, params) in spring_case()) {
-        let mut s = Spring::new(from, params, epsilon);
-        s.animate_to(to, params);
-        let path = s.trajectory();
-        prop_assert_eq!(path[0], from);
-        prop_assert!(lands(&path, to, epsilon), "{path:?} -> {to}");
-        prop_assert!(path.iter().all(|v| v.is_finite()));
-        prop_assert!(path.len() < (20.0 / SAMPLE_STEP) as usize, "{} frames", path.len());
+        spring_lands(from, to, epsilon, params)?;
     }
 
     #[test]
@@ -240,18 +275,7 @@ proptest! {
 
     #[test]
     fn claude_hooks_come_and_go_leaving_the_rest_alone(user in claude_settings(), newline in any::<bool>()) {
-        let mut text = serde_json::to_string_pretty(&Value::Object(user.clone())).unwrap();
-        if newline {
-            text.push('\n');
-        }
-        prop_assert_eq!(agent::set_hooks(Some(&text), None), Ok(None), "removing from a file without them is a no-op");
-
-        let installed = agent::set_hooks(Some(&text), Some(EXE)).unwrap().expect("installing changes the file");
-        prop_assert_eq!(installed.ends_with('\n'), newline);
-        prop_assert_eq!(agent::set_hooks(Some(&installed), Some(EXE)), Ok(None), "installing twice is a no-op");
-
-        let removed = agent::set_hooks(Some(&installed), None).unwrap().expect("removing changes the file");
-        prop_assert_eq!(serde_json::from_str::<Value>(&removed).unwrap(), Value::Object(user));
+        hooks_come_and_go(user, newline)?;
     }
 
     #[test]
