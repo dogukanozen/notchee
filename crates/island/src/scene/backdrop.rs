@@ -63,7 +63,7 @@ pub fn sample(hwnd: HWND, strips: &[Rect], scale: f32) -> Option<f32> {
                 }
                 SelectObject(mem, old);
                 let _ = DeleteObject(dib.into());
-                (ok && n > 0).then(|| sum / n as f32)
+                (ok && n > 0).then_some(sum / n as f32)
             }
             Err(_) => None,
         };
