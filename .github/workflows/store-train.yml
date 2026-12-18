@@ -152,14 +152,22 @@ jobs:
             echo "::error::The Store did not take the package. If the previous submission is still in certification, re-run this job once it is through."
             exit 1
           fi
-      - name: What's new
+      # the draft also inherits the publishing hold, so a manual "Publish now" would carry over to every train.
+      - name: What's new and publish mode
         shell: bash
         run: |
           msstore submission get "$PRODUCT_ID" > submission.out
           sed -n '/^{/,$p' submission.out |
             jq --rawfile notes notes/whatsnew.txt \
-              '.Listings |= map_values(.BaseListing.ReleaseNotes = ($notes | rtrimstr("\n") | .[0:1500]))' > submission.json
+              '.Listings |= map_values(.BaseListing.ReleaseNotes = ($notes | rtrimstr("\n") | .[0:1500]))
+               | .TargetPublishMode = "Immediate"' > submission.json
           msstore submission updateMetadata "$PRODUCT_ID" submission.json > /dev/null
+          msstore submission get "$PRODUCT_ID" > submission.out
+          mode=$(sed -n '/^{/,$p' submission.out | jq -r .TargetPublishMode)
+          if [ "$mode" != Immediate ]; then
+            echo "::error::The draft's publish mode is '$mode', not Immediate; it would wait for Publish now in Partner Center."
+            exit 1
+          fi
       - name: Submit
         shell: bash
         run: msstore submission publish "$PRODUCT_ID"
