@@ -198,6 +198,7 @@ for (const [, src] of fs
   await new Promise(r => setTimeout(r, 15));
   assert.equal(nav.find(b => b.classList.contains('active')).dataset.page, 'general');
   assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.ok(!el('#foot').textContent);
   const html = fs.readFileSync(path.join(ui, 'index.html'), 'utf8'),
     tour = fs.readFileSync(path.join(ui, 'pages/tour.js'), 'utf8');
   const stops = [...tour.matchAll(/page: '(\w+)'/g)].map(m => m[1]);

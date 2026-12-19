@@ -27,7 +27,6 @@
     for (const e of $$('[data-i18n]')) e.textContent = t(e.dataset.i18n);
     for (const e of $$('[data-i18n-label]')) e.setAttribute('aria-label', t(e.dataset.i18nLabel));
     for (const e of $$('[data-i18n-placeholder]')) e.placeholder = t(e.dataset.i18nPlaceholder);
-    status(t('settings.applied'), '');
   }
 
   let settings;
@@ -36,9 +35,9 @@
   let footT;
   function status(text, cls) {
     foot.textContent = text;
-    foot.className = 'side-foot ' + cls;
+    foot.className = cls ? 'side-foot ' + cls : 'side-foot';
     clearTimeout(footT);
-    if (cls === 'flash') footT = setTimeout(() => status(t('settings.applied'), ''), 1500);
+    if (cls === 'flash') footT = setTimeout(() => status('', ''), 1500);
   }
   let saveQueue = Promise.resolve();
   function save() {
