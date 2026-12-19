@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use notchee_core::startup::{Launch, SETTLE};
 use notchee_win::store::path;
 use notchee_win::window::{kill_timer, set_timer};
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::WM_ENDSESSION;
+use windows::Win32::Foundation::{HWND, LRESULT};
+use windows::Win32::UI::WindowsAndMessaging::{ENDSESSION_CLOSEAPP, PostQuitMessage, WM_ENDSESSION};
 
 use crate::app::router;
 
@@ -48,10 +48,15 @@ pub fn arm(hwnd: HWND) {
         kill_timer(hwnd, id);
         settled();
     });
-    // a sign-out may end the process before it settles, which isn't a crash.
-    router::on(WM_ENDSESSION, |_, wparam, _| {
+    // a sign-out or package update may end the process before it settles, which isn't a crash.
+    router::on(WM_ENDSESSION, |_, wparam, lparam| {
         if wparam.0 != 0 {
             settled();
+            if (lparam.0 as u32) & ENDSESSION_CLOSEAPP != 0 {
+                // SAFETY: posted from the window thread to exit cleanly before the updater replaces the package.
+                unsafe { PostQuitMessage(0) };
+                return Some(LRESULT(0));
+            }
         }
         None
     });
