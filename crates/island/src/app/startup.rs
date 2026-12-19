@@ -44,6 +44,11 @@ pub fn recovery() -> bool {
 }
 
 pub fn arm(hwnd: HWND) {
+    // Store updates close the app via Restart Manager and relaunch it only when registered; GitHub builds use the
+    // installer's `/LAUNCH=1` flag instead.
+    if notchee_win::package::packaged() {
+        notchee_win::startup::register_restart();
+    }
     router::on_timer(SETTLED, |hwnd, id| {
         kill_timer(hwnd, id);
         settled();
