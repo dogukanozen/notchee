@@ -4,6 +4,9 @@
 
 use notchee_core::channel::Channel;
 use windows::ApplicationModel::{StartupTask, StartupTaskState};
+use windows::Win32::System::Recovery::{
+    RESTART_NO_CRASH, RESTART_NO_HANG, RESTART_NO_REBOOT, RegisterApplicationRestart,
+};
 use windows::Win32::System::Registry::*;
 use windows::core::*;
 
@@ -13,6 +16,24 @@ const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 
 /// `notchee.exe --startup [on|off]`: the island turns the startup task on or off, then exits with 1 when it is on.
 pub const ARG: &str = "--startup";
+
+/// passed back by Windows when it restarts the Store build after updating the package.
+pub const RESTART_ARG: &str = "--restarted";
+
+fn register_restart_raw() -> Result<()> {
+    // a non-empty command line is required because null or empty clears any prior registration.
+    let args = HSTRING::from(RESTART_ARG);
+    // SAFETY: `args` is a valid nul-terminated utf-16 string that outlives the call.
+    unsafe { RegisterApplicationRestart(&args, RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT) }
+}
+
+/// asks Windows to relaunch this process when an MSIX package update closes it, leaving crashes to the startup
+/// marker and sign-in launches to the startup task.
+pub fn register_restart() {
+    if let Err(e) = register_restart_raw() {
+        crate::report!("[Startup] restart registration failed: {e:?}");
+    }
+}
 
 fn command() -> Option<String> {
     std::env::current_exe().ok().map(|p| format!("\"{}\"", p.with_file_name("notchee.exe").display()))
@@ -148,5 +169,13 @@ mod tests {
     #[test]
     fn without_a_package_the_island_answers_off() {
         assert_eq!(answer(None), 0);
+    }
+
+    #[test]
+    fn restart_registration_succeeds_and_unregisters() {
+        use windows::Win32::System::Recovery::UnregisterApplicationRestart;
+        register_restart_raw().unwrap();
+        // SAFETY: undoes the registration made on the previous line for this test process.
+        unsafe { UnregisterApplicationRestart() }.unwrap();
     }
 }
