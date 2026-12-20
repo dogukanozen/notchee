@@ -9,10 +9,7 @@ use notchee_core::t;
 use notchee_win::window::{kill_timer, post, set_timer};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey,
-    RegDeleteTreeW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
-};
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -121,7 +118,7 @@ pub fn add(hwnd: HWND) {
 }
 
 /// the shell's tray icon settings, one subkey per exe and icon.
-const ICON_SETTINGS: PCWSTR = w!(r"Control Panel\NotifyIconSettings");
+const ICON_SETTINGS: &str = r"HKCU\Control Panel\NotifyIconSettings";
 
 /// a Store update moves the exe to a new folder; the icon keeps the choice made for the version it replaced.
 fn carry_over_choice() {
@@ -129,83 +126,58 @@ fn carry_over_choice() {
         return;
     }
     let Ok(own) = std::env::current_exe() else { return };
-    let mut root = HKEY::default();
-    // SAFETY: root receives the opened key and is closed at the end of this function.
-    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, ICON_SETTINGS, None, KEY_READ | KEY_WRITE, &mut root) }.is_err() {
-        return;
-    }
-    let entries: Vec<_> = subkeys(root)
-        .into_iter()
-        .filter_map(|key| {
-            let sub = HSTRING::from(key.as_str());
-            let path = text(root, &sub, w!("ExecutablePath"))?;
-            let promoted = dword(root, &sub, w!("IsPromoted")).map(|v| v != 0);
-            Some(notchee_core::tray::Entry { key, path, promoted })
-        })
-        .collect();
-    let carry = notchee_core::tray::carry_over(&own.to_string_lossy(), &entries);
-    if let Some((key, shown)) = carry.promote {
-        let value = u32::from(shown);
-        // SAFETY: value is a dword passed with its size and outlives the call.
-        let r = unsafe {
-            RegSetKeyValueW(
-                root,
-                &HSTRING::from(key),
-                w!("IsPromoted"),
-                REG_DWORD.0,
-                Some(&value as *const u32 as *const _),
-                size_of::<u32>() as u32,
-            )
-        };
-        if r.is_err() {
-            notchee_win::report!("[Shell] tray icon choice carry-over failed: {r:?}");
+    // a few short `reg.exe` runs; the island doesn't wait for them.
+    std::thread::spawn(move || {
+        let (Some(paths), Some(promoted)) = (query("ExecutablePath"), query("IsPromoted")) else { return };
+        let entries = notchee_core::tray::parse_query(&(paths + &promoted));
+        let carry = notchee_core::tray::carry_over(&own.to_string_lossy(), &entries);
+        if let Some((key, shown)) = carry.promote {
+            let value = if shown { "1" } else { "0" };
+            // the earlier entries hold the only copy of the choice until this lands.
+            if !change(&["add", &key, "/v", "IsPromoted", "/t", "REG_DWORD", "/d", value, "/f"]) {
+                return;
+            }
         }
-    }
-    for key in carry.remove {
-        // SAFETY: root is open with write access and the subkey name is a nul-terminated string.
-        let r = unsafe { RegDeleteTreeW(root, &HSTRING::from(key)) };
-        if r.is_err() {
-            notchee_win::report!("[Shell] old tray icon entry removal failed: {r:?}");
+        for key in carry.remove {
+            change(&["delete", &key, "/f"]);
         }
-    }
-    // SAFETY: root was opened above and isn't used after this.
-    unsafe {
-        let _ = RegCloseKey(root);
-    }
+    });
 }
 
-fn subkeys(key: HKEY) -> Vec<String> {
-    let mut names = Vec::new();
-    for i in 0.. {
-        let mut buf = [0u16; 256];
-        let mut len = buf.len() as u32;
-        // SAFETY: buf holds len utf-16 units and the other outputs are not asked for.
-        let r = unsafe { RegEnumKeyExW(key, i, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None) };
-        if r.is_err() {
-            break;
-        }
-        names.push(String::from_utf16_lossy(&buf[..len as usize]));
+/// one value under every icon's key, as `reg query` lists it.
+fn query(value: &str) -> Option<String> {
+    let out = reg(&["query", ICON_SETTINGS, "/s", "/v", value])?;
+    // with nothing matched reg exits with 1 but says so on stdout; a real failure says so on stderr.
+    if !out.status.success() && !out.stderr.trim_ascii().is_empty() {
+        notchee_win::report!("[Shell] reg query {value} failed: {}", String::from_utf8_lossy(&out.stderr).trim());
+        return None;
     }
-    names
+    Some(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn text(key: HKEY, sub: &HSTRING, name: PCWSTR) -> Option<String> {
-    let mut buf = [0u16; 1024];
-    let mut len = size_of_val(&buf) as u32;
-    // SAFETY: buf and len describe the same buffer in bytes.
-    let r =
-        unsafe { RegGetValueW(key, sub, name, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut len)) };
-    r.is_ok().then(|| String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1)]))
+fn change(args: &[&str]) -> bool {
+    let Some(out) = reg(args) else { return false };
+    if !out.status.success() {
+        notchee_win::report!("[Shell] reg {} failed: {}", args[0], String::from_utf8_lossy(&out.stderr).trim());
+    }
+    out.status.success()
 }
 
-fn dword(key: HKEY, sub: &HSTRING, name: PCWSTR) -> Option<u32> {
-    let mut value = 0u32;
-    let mut len = size_of::<u32>() as u32;
-    // SAFETY: value is a dword and len is its size.
-    let r = unsafe {
-        RegGetValueW(key, sub, name, RRF_RT_REG_DWORD, None, Some(&mut value as *mut u32 as *mut _), Some(&mut len))
+/// runs `reg.exe`: the package's own registry writes land in a private copy the shell never reads, a process it
+/// starts doesn't.
+fn reg(args: &[&str]) -> Option<std::process::Output> {
+    use std::os::windows::process::CommandExt;
+    let Some(root) = std::env::var_os("SystemRoot") else {
+        notchee_win::report!("[Shell] tray icon settings: no SystemRoot");
+        return None;
     };
-    r.is_ok().then_some(value)
+    let exe = std::path::Path::new(&root).join("System32").join("reg.exe");
+    let out = std::process::Command::new(exe)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .creation_flags(windows::Win32::System::Threading::CREATE_NO_WINDOW.0)
+        .output();
+    out.inspect_err(|e| notchee_win::report!("[Shell] reg {} didn't start: {e}", args[0])).ok()
 }
 
 pub fn refresh(hwnd: HWND) {
