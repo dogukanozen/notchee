@@ -239,8 +239,57 @@ impl Live {
     }
 }
 
+/// when to open a sound capture that broke off again: soon, since the device is usually back at once, but far less
+/// often while it keeps breaking.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Reopen {
+    broke: Option<Instant>,
+    due: Option<Instant>,
+}
+
+impl Reopen {
+    pub const SOON: Duration = Duration::from_secs(1);
+    pub const LATER: Duration = Duration::from_secs(30);
+    /// a capture that breaks again within this long keeps breaking.
+    const STEADY: Duration = Duration::from_secs(60);
+
+    pub fn broke(&mut self, now: Instant) {
+        let again = self.broke.is_some_and(|t| now.saturating_duration_since(t) < Self::STEADY);
+        self.broke = Some(now);
+        self.due = Some(now + if again { Self::LATER } else { Self::SOON });
+    }
+
+    /// true once when the wait is over.
+    pub fn take(&mut self, now: Instant) -> bool {
+        self.due.take_if(|t| *t <= now).is_some()
+    }
+
+    /// the device was bound again for another reason meanwhile.
+    pub fn cancel(&mut self) {
+        self.due = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_broken_capture_reopens_once_soon_and_rarely_while_it_keeps_breaking() {
+        let start = Instant::now();
+        let mut r = Reopen::default();
+        assert!(!r.take(start), "nothing broke");
+        r.broke(start);
+        assert!(!r.take(start));
+        let at = start + Reopen::SOON;
+        assert!(r.take(at) && !r.take(at), "once");
+        r.broke(at);
+        assert!(!r.take(at + Reopen::SOON) && r.take(at + Reopen::LATER), "it broke right after");
+        let much_later = at + Duration::from_secs(600);
+        r.broke(much_later);
+        assert!(r.take(much_later + Reopen::SOON), "it had held for a while");
+        r.broke(much_later);
+        r.cancel();
+        assert!(!r.take(much_later + Reopen::LATER));
+    }
 
     #[test]
     fn sensitivity_bends_levels_but_keeps_the_ends() {

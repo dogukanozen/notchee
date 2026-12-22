@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Instant;
 
-use notchee_core::meter::{self, BARS, Meter, Spectrum};
+use notchee_core::meter::{self, BARS, Meter, Reopen, Spectrum};
 use notchee_core::mixer::AppVolume;
 use notchee_core::volume::Volume;
 use notchee_win::window::post;
@@ -401,20 +401,21 @@ impl Source {
         }
     }
 
-    fn read(&mut self, bound: Option<&Bound>) -> [f32; BARS] {
-        match self {
+    /// fails when the capture broke off, as when the device's format changes; it stays silent until opened again.
+    fn read(&mut self, bound: Option<&Bound>) -> Result<[f32; BARS]> {
+        Ok(match self {
             Self::Peak(m) => {
                 let (left, right) = bound.and_then(peaks).unwrap_or_default();
                 m.push(left, right)
             }
             Self::Spectrum(s, l) => {
                 // loopback sends no packets while nothing plays; that gap counts as silence.
-                if l.drain(s).unwrap_or(0) == 0 {
+                if l.drain(s)? == 0 {
                     s.feed(std::iter::repeat_n(0.0, (l.rate as f32 * meter::INTERVAL.as_secs_f32()) as usize));
                 }
                 s.push()
             }
-        }
+        })
     }
 }
 
@@ -435,6 +436,7 @@ fn run(hwnd: isize, tx: Sender<Cmd>, rx: Receiver<Cmd>) -> Result<()> {
     unsafe { devices.RegisterEndpointNotificationCallback(&watch)? };
     let mut bound = bind(&devices, hwnd).inspect_err(|e| notchee_win::report!("[Audio] no audio device: {e}")).ok();
     let mut metering: Option<(Source, Instant)> = None;
+    let mut reopen = Reopen::default();
     let mut names = HashMap::new();
 
     loop {
@@ -451,8 +453,20 @@ fn run(hwnd: isize, tx: Sender<Cmd>, rx: Receiver<Cmd>) -> Result<()> {
         };
         let Some(first) = first else {
             if let Some((m, next)) = &mut metering {
+                if reopen.take(Instant::now()) {
+                    // the peak meter and the volume hang on the same device, so all of it is bound again.
+                    drop(bound.take());
+                    bound =
+                        bind(&devices, hwnd).inspect_err(|e| notchee_win::report!("[Audio] no audio device: {e}")).ok();
+                    *m = Source::open(&devices);
+                }
                 let before = m.levels();
-                let levels = m.read(bound.as_ref());
+                let levels = m.read(bound.as_ref()).unwrap_or_else(|e| {
+                    notchee_win::report!("[Audio] sound capture broke off: {e}");
+                    *m = Source::Peak(Meter::default());
+                    reopen.broke(Instant::now());
+                    m.levels()
+                });
                 if levels != before {
                     publish_levels(hwnd, levels);
                 }
@@ -471,6 +485,7 @@ fn run(hwnd: isize, tx: Sender<Cmd>, rx: Receiver<Cmd>) -> Result<()> {
         for (i, c) in cmds.into_iter().enumerate() {
             match c {
                 Cmd::Rebind => {
+                    reopen.cancel();
                     drop(bound.take());
                     bound =
                         bind(&devices, hwnd).inspect_err(|e| notchee_win::report!("[Audio] no audio device: {e}")).ok();
