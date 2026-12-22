@@ -1,6 +1,9 @@
 use notchee_core::i18n;
-use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
-use windows::core::PWSTR;
+use windows::Win32::Foundation::SYSTEMTIME;
+use windows::Win32::Globalization::{
+    ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME,
+};
+use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 /// the Windows display languages in order of preference, e.g. `["tr-TR", "en-US"]`.
 pub fn preferred() -> Vec<String> {
@@ -24,9 +27,36 @@ pub fn resolve(choice: &str) -> &'static str {
     i18n::negotiate(choice, &preferred())
 }
 
+/// a day without its year in the language of `tag`, e.g. `27 Dec`.
+pub fn short_date(tag: &str, day: &SYSTEMTIME) -> Option<String> {
+    let mut buf = [0u16; 32];
+    // SAFETY: the tag, the day and the buffer outlive the call, which writes no more than the buffer holds.
+    let len = unsafe {
+        GetDateFormatEx(
+            &HSTRING::from(tag),
+            ENUM_DATE_FORMATS_FLAGS(0),
+            Some(day),
+            w!("d MMM"),
+            Some(&mut buf),
+            PCWSTR::null(),
+        )
+    };
+    // the length counts the closing nul; 0 is a failure.
+    let len = usize::try_from(len).ok()?.checked_sub(1)?;
+    Some(String::from_utf16_lossy(&buf[..len]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn days_read_in_the_language_asked_for() {
+        let day = SYSTEMTIME { wYear: 2026, wMonth: 12, wDay: 27, ..Default::default() };
+        assert_eq!(short_date("en", &day).as_deref(), Some("27 Dec"));
+        assert_eq!(short_date("tr", &day).as_deref(), Some("27 Ara"));
+        assert_eq!(short_date("en", &SYSTEMTIME::default()), None, "not a day");
+    }
 
     #[test]
     fn windows_reports_its_display_languages() {

@@ -10,5 +10,5 @@
   "page.system": "System",
   "page.system.detail": "CPU and RAM over the last 60 seconds. Measures once a second while on screen.",
   "page.usage": "Usage",
-  "page.usage.detail": "What's left of Claude, Codex and Antigravity. Reads their sign-ins; Antigravity only while it's open."
+  "page.usage.detail": "What's left of Claude, Codex, Antigravity and Grok Build (with Cursor). Reads their sign-ins; Antigravity only while it's open."
 }

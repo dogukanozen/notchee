@@ -13,7 +13,7 @@
   "notices.mic_camera": "Mikrofon ve kamera",
   "notices.mic_camera.detail": "Bir uygulama kullanmaya başlayınca. Kullanım sürerken kapalı adada nokta görünür: mikrofon turuncu, kamera yeşil; ikisi birlikteyse yan yana.",
   "notices.ai_usage": "Yapay zekâ kullanımı",
-  "notices.ai_usage.detail": "Claude, Codex ve Antigravity'de 5 saatlik ve haftalık hakkın ne kadar kaldığı. Azalan hak yenilenince de kart çıkar.",
+  "notices.ai_usage.detail": "Claude, Codex ve Antigravity'de 5 saatlik ve haftalık, Grok Build'de aylık hakkın ne kadar kaldığı. Azalan hak yenilenince de kart çıkar.",
   "notices.ai_usage.off": "Kapalı",
   "notices.ai_usage.steps": "Basamakla",
   "notices.ai_usage.low": "Azalınca",

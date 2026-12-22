@@ -15,7 +15,7 @@ pub struct PillSettings {
     pub space: i32,
     /// the usage as a number beside each AI tool's ring.
     pub percent: bool,
-    /// which of Claude's, Codex's and Antigravity's windows their rings show.
+    /// which of Claude's, Codex's and Antigravity's windows their rings show; Grok Build only has months.
     pub ai_window: AiWindow,
 }
 
@@ -108,16 +108,18 @@ pub(super) const DEFAULT: &str = "\
 # What the closed island shows from its left end, in its middle and up to its right end: \"cover\"
 # and \"bars\" (react to sound, read ~30 times a second) while music plays, \"mic\" while an app uses
 # the microphone or camera, \"timer\" while one runs, \"claude\", \"codex\" and \"antigravity\" (their
-# usage, read with their own sign-in; Antigravity while it's open) while the window below runs.
+# usage, read with their own sign-in; Antigravity while it's open) while the window below runs, \"grok\"
+# (Grok Build and Cursor) while any of the month is spent.
 # Parts left out don't show.
 left = [\"cover\"]
 center = [\"mic\"]
 right = [\"timer\", \"bars\"]
 # Room beside the parts, in DIPs; the island is never narrower than its parts nor wider than 360.
 space = 73
-# The usage as a number beside the Claude, Codex and Antigravity rings.
+# The usage as a number beside the Claude, Codex, Antigravity and Grok Build rings.
 percent = false
 # The AI tools' window in their rings: \"five_hour\" while it runs, or \"weekly\" while any of the week is spent.
+# Grok Build always shows its month.
 ai_window = \"five_hour\"
 
 ";

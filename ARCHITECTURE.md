@@ -211,8 +211,8 @@ These are the invariants reviewers check. Breaking one needs a measured reason i
 - Notchee reads another app's files only for a feature the user turned on, and never writes them except its own
   entries (Claude Code hooks), which it removes when turned off.
 - Tokens are never refreshed, stored or logged.
-- Tool folders come from the tool's own environment variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) or the default
-  under the user profile; paths are never tied to one machine.
+- Tool folders come from the tool's own environment variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`) or the
+  default under the user profile; paths are never tied to one machine.
 
 ## Out of scope
 

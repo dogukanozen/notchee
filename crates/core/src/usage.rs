@@ -16,10 +16,12 @@ pub enum Tool {
     Claude,
     Codex,
     Antigravity,
+    /// Grok Build and Cursor, which share one account and its quota.
+    Grok,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 3] = [Tool::Claude, Tool::Codex, Tool::Antigravity];
+    pub const ALL: [Tool; 4] = [Tool::Claude, Tool::Codex, Tool::Antigravity, Tool::Grok];
 
     /// its id in the settings file.
     pub fn id(self) -> &'static str {
@@ -27,6 +29,7 @@ impl Tool {
             Tool::Claude => "claude",
             Tool::Codex => "codex",
             Tool::Antigravity => "antigravity",
+            Tool::Grok => "grok",
         }
     }
 
@@ -35,14 +38,17 @@ impl Tool {
             Tool::Claude => "Claude",
             Tool::Codex => "Codex",
             Tool::Antigravity => "Antigravity",
+            Tool::Grok => "Grok Build",
         }
     }
 
-    /// the windows it reports: Antigravity keeps a five-hour and a weekly window per model group (Gemini and others).
+    /// the windows it reports: Antigravity keeps a five-hour and a weekly window per model group (Gemini and others),
+    /// Grok Build a monthly one for Cursor's own models and one for the others.
     pub fn spans(self) -> &'static [Span] {
         match self {
             Tool::Claude | Tool::Codex => &[Span::FiveHour, Span::Weekly],
             Tool::Antigravity => &[Span::GeminiFiveHour, Span::GeminiWeekly, Span::OtherFiveHour, Span::OtherWeekly],
+            Tool::Grok => &[Span::CursorMonthly, Span::OtherMonthly],
         }
     }
 
@@ -50,7 +56,7 @@ impl Tool {
     /// every minute (measured), a turn's end may still read it after `Refresh::TURN_GAP`.
     pub fn gap(self) -> u64 {
         match self {
-            Tool::Claude => 120,
+            Tool::Claude | Tool::Grok => 120,
             Tool::Codex | Tool::Antigravity => 60,
         }
     }
@@ -61,6 +67,7 @@ impl Tool {
             Tool::Claude => Color::rgb(0xD9, 0x77, 0x57),
             Tool::Codex => Color::rgb(0x0D, 0x7D, 0xCC),
             Tool::Antigravity => Color::rgb(0x8E, 0x6C, 0xEF),
+            Tool::Grok => Color::rgb(0x9A, 0xA3, 0xAD),
         }
     }
 }
@@ -73,20 +80,24 @@ pub enum Span {
     GeminiWeekly,
     OtherFiveHour,
     OtherWeekly,
+    CursorMonthly,
+    OtherMonthly,
 }
 
 impl Span {
-    pub const ALL: [Span; 6] = [
+    pub const ALL: [Span; 8] = [
         Self::FiveHour,
         Self::Weekly,
         Self::GeminiFiveHour,
         Self::GeminiWeekly,
         Self::OtherFiveHour,
         Self::OtherWeekly,
+        Self::CursorMonthly,
+        Self::OtherMonthly,
     ];
 
-    pub fn is_weekly(self) -> bool {
-        matches!(self, Self::Weekly | Self::GeminiWeekly | Self::OtherWeekly)
+    pub fn is_five_hour(self) -> bool {
+        matches!(self, Self::FiveHour | Self::GeminiFiveHour | Self::OtherFiveHour)
     }
 }
 
@@ -116,6 +127,19 @@ impl Windows {
     }
 }
 
+/// Grok Build's monthly quota, split between Cursor's own models and the others.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct Monthly {
+    pub cursor: Option<Window>,
+    pub other: Option<Window>,
+}
+
+impl Monthly {
+    pub fn is_empty(&self) -> bool {
+        self.cursor.is_none() && self.other.is_none()
+    }
+}
+
 /// `five_hour` is `None` while no five-hour window runs, i.e. the tool wasn't used in the last five hours; `gemini`
 /// and `other` hold Antigravity's two quota pools.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -126,6 +150,8 @@ pub struct Usage {
     pub gemini: Windows,
     #[serde(default, skip_serializing_if = "Windows::is_empty")]
     pub other: Windows,
+    #[serde(default, skip_serializing_if = "Monthly::is_empty")]
+    pub monthly: Monthly,
 }
 
 impl Usage {
@@ -137,15 +163,17 @@ impl Usage {
             Span::GeminiWeekly => self.gemini.weekly,
             Span::OtherFiveHour => self.other.five_hour,
             Span::OtherWeekly => self.other.weekly,
+            Span::CursorMonthly => self.monthly.cursor,
+            Span::OtherMonthly => self.monthly.other,
         }
     }
 
-    /// a window that isn't running has nothing spent; an unknown weekly one stays unknown.
+    /// a five-hour window that isn't running has nothing spent; an unknown longer one stays unknown.
     pub fn left(&self, span: Span, now: u64) -> Option<u8> {
         match (span, self.window(span)) {
             (_, Some(w)) if w.resets_at.is_some_and(|t| t <= now) => Some(100),
             (_, Some(w)) => Some(w.remaining()),
-            (s, None) if !s.is_weekly() => Some(100),
+            (s, None) if s.is_five_hour() => Some(100),
             (_, None) => None,
         }
     }
@@ -155,20 +183,22 @@ impl Usage {
         self.window(span).and_then(|w| w.resets_at).is_some_and(|t| t > now)
     }
 
+    /// a longer window counts as in use once some of it is spent.
+    fn pick_spent(&self, span: Span, now: u64) -> Option<(Span, u8)> {
+        let spent = self.window(span).is_some_and(|w| w.used > 0.0);
+        (spent && self.running(span, now)).then(|| Some((span, self.left(span, now)?))).flatten()
+    }
+
     fn pick_pair(&self, five: Span, week: Span, choice: AiWindow, now: u64) -> Option<(Span, u8)> {
-        let pick = |span| Some((span, self.left(span, now)?));
         match choice {
-            AiWindow::Weekly => {
-                let spent = self.window(week).is_some_and(|w| w.used > 0.0);
-                pick(week).filter(|_| spent && self.running(week, now))
-            }
-            AiWindow::FiveHour => self.running(five, now).then(|| pick(five)).flatten(),
+            AiWindow::Weekly => self.pick_spent(week, now),
+            AiWindow::FiveHour => self.running(five, now).then(|| Some((five, self.left(five, now)?))).flatten(),
         }
     }
 
     /// the window a ring shows and what's left of it, or nothing while the tool isn't in use: with `FiveHour`, always
     /// the 5-hour window while it runs; with `Weekly`, the weekly one while some of it is spent. For Antigravity,
-    /// picks the active pool with the lowest remaining share.
+    /// picks the active pool with the lowest remaining share; so does Grok Build's month, whatever the choice.
     pub fn shown(&self, choice: AiWindow, now: u64) -> Option<(Span, u8)> {
         if self.five_hour.is_some() || self.weekly.is_some() {
             return self.pick_pair(Span::FiveHour, Span::Weekly, choice, now);
@@ -176,6 +206,8 @@ impl Usage {
         [
             self.pick_pair(Span::GeminiFiveHour, Span::GeminiWeekly, choice, now),
             self.pick_pair(Span::OtherFiveHour, Span::OtherWeekly, choice, now),
+            self.pick_spent(Span::CursorMonthly, now),
+            self.pick_spent(Span::OtherMonthly, now),
         ]
         .into_iter()
         .flatten()
@@ -318,6 +350,29 @@ pub fn parse_antigravity(body: &str) -> Option<Usage> {
     Some(usage)
 }
 
+/// the access token Grok Build keeps for its Cursor account while it's valid for at least another minute; `now` is
+/// unix seconds. A sign-in without that account has no quota to ask for.
+pub fn grok_token(auth: &str, now: u64) -> Option<String> {
+    let session = serde_json::from_str::<Value>(auth).ok()?.get("cursor::session")?.clone();
+    let expires = iso_seconds(session.get("expires_at")?.as_str()?)?;
+    (expires > now.saturating_add(60)).then(|| session.get("key")?.as_str().map(str::to_owned)).flatten()
+}
+
+/// `{"billingCycleEnd": "1798363986000", "planUsage": {"autoPercentUsed": 0.1, "apiPercentUsed": 6.2, …}}`. The two
+/// pools differ in size, so the total next to them hides a small pool that has nearly run out.
+pub fn parse_grok(body: &str) -> Option<Usage> {
+    let v: Value = serde_json::from_str(body).ok()?;
+    let plan = v.get("planUsage")?;
+    let end = v.get("billingCycleEnd")?;
+    let ends_ms = end.as_str().and_then(|s| s.parse().ok()).or_else(|| end.as_u64())?;
+    let window = |key: &str| {
+        let used = plan.get(key)?.as_f64()? as f32;
+        Some(Window { used, resets_at: Some(ends_ms / 1000) })
+    };
+    let monthly = Monthly { cursor: window("autoPercentUsed"), other: window("apiPercentUsed") };
+    (!monthly.is_empty()).then_some(Usage { monthly, ..Usage::default() })
+}
+
 /// `2026-10-28T12:49:59.805639+03:00` or `…Z` in unix seconds.
 fn iso_seconds(s: &str) -> Option<u64> {
     let (date, rest) = s.split_once('T')?;
@@ -361,7 +416,7 @@ pub fn alerts(tool: Tool, before: Option<&Usage>, after: &Usage, mode: AiUsage, 
     // what was left before the window started over, so a renewal shows as more left.
     let raw = |u: &Usage, span: Span| match (span, u.window(span)) {
         (_, Some(w)) => Some(w.remaining()),
-        (s, None) if !s.is_weekly() => Some(100),
+        (s, None) if s.is_five_hour() => Some(100),
         (_, None) => None,
     };
     let mut cards = Vec::new();
@@ -420,16 +475,31 @@ impl Card {
     pub const STROKE: f32 = 5.0;
     pub const SMALL_RING: f32 = 36.0;
     pub const SMALL_STROKE: f32 = 3.5;
-    const GAP: f32 = 12.0;
-    const PAD: f32 = 8.0;
-    const MOST: usize = Tool::ALL.len();
+    /// the rings of a two-ring card in a full row.
+    pub const NARROW_RING: f32 = 40.0;
+    pub const NARROW_STROKE: f32 = 4.0;
+    /// how many cards fit at their full width.
+    const ROOMY: usize = 3;
+    /// a four-ring card's width in a full row; its reset times need more than an even share.
+    const GRID_WIDTH: f32 = 122.0;
 
-    /// one card per entry, each holding that many rings; a third of `area` wide whatever their count, centred.
+    /// one card per entry, each holding that many rings: up to three are a third of `area` wide, centred; more share
+    /// all of it.
     pub fn row(area: Rect, rings: &[usize]) -> Vec<Card> {
-        let most = Self::MOST as f32;
-        let width = (area.width() - (most - 1.0) * Self::GAP) / most;
-        let n = rings.len().min(Self::MOST) as f32;
-        let left = area.left + (area.width() - n * width - (n - 1.0).max(0.0) * Self::GAP) * 0.5;
+        let rings = &rings[..rings.len().min(Tool::ALL.len())];
+        let full = rings.len() > Self::ROOMY;
+        let (gap, pad, ring) = if full { (8.0, 5.0, Self::NARROW_RING) } else { (12.0, 8.0, Self::RING) };
+        let third = (area.width() - (Self::ROOMY as f32 - 1.0) * gap) / Self::ROOMY as f32;
+        let gaps = rings.len().saturating_sub(1) as f32 * gap;
+        let grids = rings.iter().filter(|&&count| count == 4).count();
+        let share = (area.width() - gaps - grids as f32 * Self::GRID_WIDTH) / (rings.len() - grids).max(1) as f32;
+        let width_of = |count: usize| match (full, count) {
+            (false, _) => third,
+            (true, 4) => Self::GRID_WIDTH,
+            (true, _) => share,
+        };
+        let taken = rings.iter().map(|&count| width_of(count)).sum::<f32>() + gaps;
+        let mut next = area.left + (area.width() - taken) * 0.5;
         let r = |left: f32, top: f32, width: f32, height: f32| Rect {
             left,
             top,
@@ -438,23 +508,21 @@ impl Card {
         };
         rings
             .iter()
-            .take(Self::MOST)
-            .enumerate()
-            .map(|(i, &count)| {
-                let x = left + i as f32 * (width + Self::GAP);
-                let (top, inner) = (area.top, width - 2.0 * Self::PAD);
+            .map(|&count| {
+                let (x, width) = (next, width_of(count));
+                next += width + gap;
+                let (top, inner) = (area.top, width - 2.0 * pad);
                 let title = r(x, top + 14.0, width, 18.0);
                 if count == 4 {
                     let column = inner * 0.5;
-                    let columns =
-                        (0..2).map(|j| r(x + Self::PAD + j as f32 * column, top + 32.0, column, 12.0)).collect();
+                    let columns = (0..2).map(|j| r(x + pad + j as f32 * column, top + 32.0, column, 12.0)).collect();
                     let mut groups = Vec::with_capacity(2);
                     let mut gauges = Vec::with_capacity(4);
                     for row in 0..2 {
                         let row_top = top + 46.0 + row as f32 * 66.0;
-                        groups.push(r(x + Self::PAD, row_top, inner, 12.0));
+                        groups.push(r(x + pad, row_top, inner, 12.0));
                         for j in 0..2 {
-                            let col = x + Self::PAD + j as f32 * column;
+                            let col = x + pad + j as f32 * column;
                             gauges.push(Gauge {
                                 ring: r(
                                     col + (column - Self::SMALL_RING) * 0.5,
@@ -472,9 +540,9 @@ impl Card {
                 let column = inner / count.max(1) as f32;
                 let gauges = (0..count)
                     .map(|j| {
-                        let col = x + Self::PAD + j as f32 * column;
+                        let col = x + pad + j as f32 * column;
                         Gauge {
-                            ring: r(col + (column - Self::RING) * 0.5, top + 50.0, Self::RING, Self::RING),
+                            ring: r(col + (column - ring) * 0.5, top + 75.0 - ring * 0.5, ring, ring),
                             caption: r(col, top + 110.0, column, 16.0),
                             value: r(col, top + 128.0, column, 32.0),
                         }
@@ -748,6 +816,53 @@ mod tests {
     }
 
     #[test]
+    fn grok_reads_both_monthly_pools_and_its_ring_shows_the_lower_one() {
+        let body = r#"{"billingCycleStart":"1795771986000","billingCycleEnd":"1798363986000","planUsage":{"totalSpend":330,
+            "limit":2000,"autoPercentUsed":0.0962962962962963,"apiPercentUsed":6.177777777777778,
+            "totalPercentUsed":0.5641025641025641},"enabled":true}"#;
+        let u = parse_grok(body).unwrap();
+        let end = 1_798_363_986;
+        assert_eq!(u.monthly.other, Some(Window { used: 6.177_778, resets_at: Some(end) }));
+        assert_eq!((u.left(Span::CursorMonthly, NOW), u.left(Span::OtherMonthly, NOW)), (Some(100), Some(94)));
+        for choice in [AiWindow::FiveHour, AiWindow::Weekly] {
+            assert_eq!(u.shown(choice, NOW), Some((Span::OtherMonthly, 94)), "the month shows whatever the choice");
+            assert_eq!(u.shown(choice, end), None, "the month started over");
+        }
+        assert_eq!(u.next_reset(NOW), Some(end));
+        let unused = r#"{"billingCycleEnd":"1798363986000","planUsage":{"autoPercentUsed":0,"apiPercentUsed":0}}"#;
+        assert_eq!(parse_grok(unused).unwrap().shown(AiWindow::FiveHour, NOW), None, "not used this month");
+        let one = r#"{"billingCycleEnd":"1798363986000","planUsage":{"autoPercentUsed":40}}"#;
+        assert_eq!(parse_grok(one).unwrap().left(Span::OtherMonthly, NOW), None, "an unknown pool stays unknown");
+        for odd in ["{}", r#"{"billingCycleEnd":"x","planUsage":{"autoPercentUsed":1}}"#, r#"{"planUsage":{}}"#] {
+            assert_eq!(parse_grok(odd), None);
+        }
+
+        let tool = Tool::Grok;
+        let at = |used: f32, end: u64| Usage {
+            monthly: Monthly { cursor: None, other: Some(Window { used, resets_at: Some(end) }) },
+            ..Usage::default()
+        };
+        assert_eq!(
+            alerts(tool, Some(&at(78.0, end)), &at(81.0, end), AiUsage::Low, 10, NOW),
+            vec![Notice::Usage { tool, span: Span::OtherMonthly, remaining: 19, resets_at: Some(end) }]
+        );
+        assert_eq!(
+            alerts(tool, Some(&at(90.0, end)), &at(0.0, end + 2_592_000), AiUsage::Low, 10, end + 60),
+            vec![Notice::UsageRenewed { tool }]
+        );
+    }
+
+    #[test]
+    fn grok_tokens_come_from_the_cursor_account_only() {
+        let auth = r#"{"cursor::session":{"key":"tok","expires_at":"2027-02-20T07:07:44Z","refresh_token":"r"}}"#;
+        let expires = iso_seconds("2027-02-20T07:07:44Z").unwrap();
+        assert_eq!(grok_token(auth, NOW).as_deref(), Some("tok"));
+        assert_eq!(grok_token(auth, expires - 30), None, "too close to expiry");
+        assert_eq!(grok_token(r#"{"xai::session":{"key":"tok","expires_at":"2027-02-20T07:07:44Z"}}"#, NOW), None);
+        assert_eq!(grok_token("not json", NOW), None);
+    }
+
+    #[test]
     fn antigravity_cards_follow_both_pools() {
         let tool = Tool::Antigravity;
         let before = Usage {
@@ -818,6 +933,16 @@ mod tests {
             }
         }
         assert!(ag.gauges[0].value.bottom <= ag.groups[1].top);
+
+        let four = Card::row(area, &[2, 2, 4, 2]);
+        assert_eq!(four.len(), 4);
+        assert!(four.iter().all(|c| inside(area, c.card)));
+        assert!(four.windows(2).all(|w| w[0].card.right < w[1].card.left));
+        assert!((four[0].card.left - area.left).abs() < 0.01 && (four[3].card.right - area.right).abs() < 0.01);
+        for c in &four {
+            assert!(c.gauges.iter().all(|g| inside(c.card, g.ring) && inside(c.card, g.value)));
+            assert!(c.gauges.as_chunks::<2>().0.iter().all(|[a, b]| a.ring.right < b.ring.left));
+        }
 
         let one = Card::row(area, &[2]);
         let mid = (one[0].card.left + one[0].card.right) * 0.5;

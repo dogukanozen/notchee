@@ -4,6 +4,8 @@
   "usage.weekly": "Hafta",
   "usage.gemini": "Gemini",
   "usage.other_models": "Diğer modeller",
+  "usage.cursor": "Cursor",
+  "usage.other": "Diğer",
   "usage.idle": "Boşta",
   "usage.sunday": "Paz",
   "usage.monday": "Pzt",

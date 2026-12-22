@@ -336,11 +336,12 @@ pub enum Part {
     Claude,
     Codex,
     Antigravity,
+    Grok,
 }
 
 impl Part {
-    pub const ALL: [Part; 7] =
-        [Part::Cover, Part::Bars, Part::Mic, Part::Timer, Part::Claude, Part::Codex, Part::Antigravity];
+    pub const ALL: [Part; 8] =
+        [Part::Cover, Part::Bars, Part::Mic, Part::Timer, Part::Claude, Part::Codex, Part::Antigravity, Part::Grok];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -351,6 +352,7 @@ impl Part {
             Part::Claude => "claude",
             Part::Codex => "codex",
             Part::Antigravity => "antigravity",
+            Part::Grok => "grok",
         }
     }
 
@@ -363,6 +365,7 @@ impl Part {
             Part::Claude => Some(Tool::Claude),
             Part::Codex => Some(Tool::Codex),
             Part::Antigravity => Some(Tool::Antigravity),
+            Part::Grok => Some(Tool::Grok),
             _ => None,
         }
     }
@@ -374,7 +377,9 @@ impl Part {
             Part::Cover | Part::Bars => live,
             Part::Mic => mic,
             Part::Timer => timer,
-            Part::Claude | Part::Codex | Part::Antigravity => part.tool().is_some_and(|t| tools.contains(&t)),
+            Part::Claude | Part::Codex | Part::Antigravity | Part::Grok => {
+                part.tool().is_some_and(|t| tools.contains(&t))
+            }
         };
         Self::ALL.into_iter().filter(|&part| on(part)).collect()
     }
@@ -393,8 +398,10 @@ impl Part {
             Part::Cover | Part::Timer => Self::item(m),
             Part::Bars => meter::width(),
             Part::Mic => MIC_DOT,
-            Part::Claude | Part::Codex | Part::Antigravity if percent => Self::item(m) + PERCENT_GAP + PERCENT_WIDTH,
-            Part::Claude | Part::Codex | Part::Antigravity => Self::item(m),
+            Part::Claude | Part::Codex | Part::Antigravity | Part::Grok if percent => {
+                Self::item(m) + PERCENT_GAP + PERCENT_WIDTH
+            }
+            Part::Claude | Part::Codex | Part::Antigravity | Part::Grok => Self::item(m),
         }
     }
 

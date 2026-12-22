@@ -124,7 +124,8 @@
     set_startup: a => (startup = a.on),
     // a rough stand-in for the core's layout, only so the page can be looked at in a plain browser.
     pill_plan: ({ pill }) => {
-      const size = id => (id === 'bars' ? 23 : id === 'mic' ? 6 : pill.percent && /claude|codex/.test(id) ? 38 : 16);
+      const size = id =>
+        id === 'bars' ? 23 : id === 'mic' ? 6 : pill.percent && /claude|codex|antigravity|grok/.test(id) ? 38 : 16;
       const zones = ['left', 'center', 'right'].map(z => pill[z] ?? []).filter(z => z.length);
       const span = z => z.reduce((t, id) => t + size(id), 0) + (z.length - 1) * 6;
       const content = 16 + zones.reduce((t, z) => t + span(z), 0) + Math.max(0, zones.length - 1) * 10;

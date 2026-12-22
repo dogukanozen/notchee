@@ -1,5 +1,5 @@
-//! Claude's, Codex's and Antigravity's usage windows: read when a tool is used, when a window starts over and when
-//! the Usage page opens, never on a beat, and only while the user asked for it.
+//! Claude's, Codex's, Antigravity's and Grok Build's usage windows: read when a tool is used, when a window starts
+//! over and when the Usage page opens, never on a beat, and only while the user asked for it.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -9,8 +9,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use notchee_core::settings::Settings;
 use notchee_core::usage::{
-    Kept, Refresh, Tool, Usage, alerts, claude_token, kept_text, parse_antigravity, parse_claude, parse_codex,
-    parse_kept, wanted,
+    Kept, Refresh, Tool, Usage, alerts, claude_token, grok_token, kept_text, parse_antigravity, parse_claude,
+    parse_codex, parse_grok, parse_kept, wanted,
 };
 use notchee_win::usage as source;
 use notchee_win::window::post;
@@ -95,16 +95,21 @@ fn spawn(hwnd: HWND, on: Vec<Tool>) {
     let _ = std::thread::Builder::new().name("usage".into()).spawn(move || run(raw, wake, rx, on));
 }
 
-fn watch(tool: Tool) -> Option<HANDLE> {
-    let dir = match tool {
-        Tool::Claude => source::claude_activity(),
-        Tool::Codex => source::codex_activity(),
-        Tool::Antigravity => source::antigravity_activity(),
-    }?;
+fn watch(tool: Tool) -> Vec<HANDLE> {
+    let dirs = match tool {
+        Tool::Claude => source::claude_activity().into_iter().collect(),
+        Tool::Codex => source::codex_activity().into_iter().collect(),
+        Tool::Antigravity => source::antigravity_activity().into_iter().collect(),
+        Tool::Grok => source::grok_activity(),
+    };
     // the Codex app appends to its session file without moving the file's write time; only the size tells.
     let filter = FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_FILE_NAME;
-    // SAFETY: the path is a nul-terminated string that outlives the call.
-    unsafe { FindFirstChangeNotificationW(&HSTRING::from(dir.as_os_str()), true, filter) }.ok()
+    dirs.iter()
+        .filter_map(|dir| {
+            // SAFETY: the path is a nul-terminated string that outlives the call.
+            unsafe { FindFirstChangeNotificationW(&HSTRING::from(dir.as_os_str()), true, filter) }.ok()
+        })
+        .collect()
 }
 
 fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
@@ -131,7 +136,7 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
             let now = unix();
             let mut shown = false;
             for tool in added {
-                watches.extend(watch(tool).map(|h| (tool, h)));
+                watches.extend(watch(tool).into_iter().map(|h| (tool, h)));
                 let mut r = Refresh::new(tool);
                 if let Some(k) = kept.get(&tool) {
                     r.resume(k, now);
@@ -207,20 +212,19 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
 fn read(tool: Tool, failed: &mut HashMap<Tool, String>) -> (Option<Usage>, Option<Option<u64>>) {
     let unparsed = || "the answer didn't parse".to_owned();
     let mut limited = None;
+    let mut reason = |f: source::Failure| {
+        if f.limited {
+            limited = Some(f.retry_after);
+        }
+        f.reason
+    };
     let result = match tool {
         Tool::Claude => {
             let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
             source::claude_credentials()
                 .and_then(|c| claude_token(&c, ms))
                 .ok_or_else(|| "no valid sign-in".to_owned())
-                .and_then(|token| {
-                    source::claude_usage(&token).map_err(|f| {
-                        if f.limited {
-                            limited = Some(f.retry_after);
-                        }
-                        f.reason
-                    })
-                })
+                .and_then(|token| source::claude_usage(&token).map_err(&mut reason))
                 .and_then(|body| parse_claude(&body).ok_or_else(unparsed))
         }
         Tool::Codex => source::codex_exe()
@@ -228,6 +232,11 @@ fn read(tool: Tool, failed: &mut HashMap<Tool, String>) -> (Option<Usage>, Optio
             .and_then(|exe| source::codex_usage(&exe))
             .and_then(|line| parse_codex(&line, unix()).ok_or_else(unparsed)),
         Tool::Antigravity => source::antigravity_usage().and_then(|body| parse_antigravity(&body).ok_or_else(unparsed)),
+        Tool::Grok => source::grok_credentials()
+            .and_then(|c| grok_token(&c, unix()))
+            .ok_or_else(|| "no valid sign-in".to_owned())
+            .and_then(|token| source::grok_usage(&token).map_err(&mut reason))
+            .and_then(|body| parse_grok(&body).ok_or_else(unparsed)),
     };
     let usage = match result {
         Ok(u) => {

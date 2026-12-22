@@ -2,7 +2,7 @@
 
 use notchee_core::settings::UsageSettings;
 use notchee_core::tools::ToolLayout;
-use notchee_core::usage::{Card, Tool, Usage};
+use notchee_core::usage::{Card, Span, Tool, Usage};
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 
 use super::*;
@@ -24,13 +24,16 @@ pub(super) fn clock(unix: u64) -> String {
     local_time(unix).map_or(String::new(), |t| format!("{:02}:{:02}", t.wHour, t.wMinute))
 }
 
-/// when a window starts over: the time today, else the day over the time.
+/// when a window starts over: the time today, the day over the time within a week, else the date.
 fn reset_text(at: u64, now: u64) -> String {
     let (Some(at_local), Some(today)) = (local_time(at), local_time(now)) else {
         return String::new();
     };
     if (at_local.wYear, at_local.wMonth, at_local.wDay) == (today.wYear, today.wMonth, today.wDay) {
         return clock(at);
+    }
+    if at.saturating_sub(now) >= 7 * 86_400 {
+        return notchee_win::locale::short_date(notchee_core::i18n::current().tag(), &at_local).unwrap_or_default();
     }
     let day = match at_local.wDayOfWeek {
         0 => t!("usage.sunday"),
@@ -88,16 +91,25 @@ impl Painter {
                     self.tool_text(dc, &label, *grp, 10.5, true, true);
                 }
             }
-            let (stroke, ring_font, value_font) =
-                if compact { (Card::SMALL_STROKE, 9.5, 10.0) } else { (Card::STROKE, 12.0, 12.0) };
+            let narrow = card.gauges.first().is_some_and(|g| g.ring.width() < Card::RING);
+            let (stroke, ring_font, value_font) = match (compact, narrow) {
+                (true, _) => (Card::SMALL_STROKE, 9.5, 10.0),
+                (false, true) => (Card::NARROW_STROKE, 10.5, 11.0),
+                (false, false) => (Card::STROKE, 12.0, 12.0),
+            };
             for (g, &span) in card.gauges.iter().zip(tool.spans()) {
                 let left = usage.left(span, now);
                 let shown = left.map(|l| self.usage_shown(*tool, l));
                 self.ring_in(dc, g.ring, stroke, shown.map_or(0.0, |s| f32::from(s) / 100.0), &brush);
                 self.strong_text(dc, &shown.map_or("—".into(), notchee_core::i18n::percent), g.ring, ring_font);
                 if !compact {
-                    let caption = if span.is_weekly() { t!("usage.weekly") } else { t!("usage.five_hour") };
-                    self.tool_text(dc, &caption, g.caption, 12.0, true, true);
+                    let caption = match span {
+                        Span::FiveHour | Span::GeminiFiveHour | Span::OtherFiveHour => t!("usage.five_hour"),
+                        Span::Weekly | Span::GeminiWeekly | Span::OtherWeekly => t!("usage.weekly"),
+                        Span::CursorMonthly => t!("usage.cursor"),
+                        Span::OtherMonthly => t!("usage.other"),
+                    };
+                    self.tool_text(dc, &caption, g.caption, value_font, true, true);
                 }
                 let value = match usage.window(span).and_then(|w| w.resets_at) {
                     Some(at) if usage.running(span, now) => {

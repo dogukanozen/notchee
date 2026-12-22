@@ -31,8 +31,8 @@ impl PageSettings {
 pub(super) const DEFAULT: &str = "\
 [pages]
 # Island pages from left to right: \"shelf\", \"clipboard\", \"media\", \"timer\", \"system\" (CPU
-# and RAM), \"usage\" (what's left of Claude, Codex and Antigravity). Pages missing from the list
-# are appended; \"system\" and \"usage\" then stay hidden.
+# and RAM), \"usage\" (what's left of Claude, Codex, Antigravity and Grok Build). Pages missing from
+# the list are appended; \"system\" and \"usage\" then stay hidden.
 order = [\"shelf\", \"clipboard\", \"media\", \"timer\", \"system\", \"usage\"]
 # Hidden pages; Media can't be hidden. A hidden page doesn't run: the shelf takes no files, the
 # clipboard keeps nothing and the timer resets.

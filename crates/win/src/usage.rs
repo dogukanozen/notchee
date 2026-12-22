@@ -1,4 +1,5 @@
-//! reads Claude's, Codex's and Antigravity's usage the way their own apps do; the caller parses what comes back.
+//! reads Claude's, Codex's, Antigravity's and Grok Build's usage the way their own apps do; the caller parses what
+//! comes back.
 
 use std::ffi::c_void;
 use std::io::{BufRead, BufReader, Write};
@@ -28,6 +29,9 @@ const ANTIGRAVITY_FLAG: &str = "--app_data_dir antigravity";
 const ANTIGRAVITY_QUOTA_PATH: &str = "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary";
 const ANTIGRAVITY_STATUS_PATH: &str = "/exa.language_server_pb.LanguageServerService/GetUserStatus";
 const ANTIGRAVITY_BODY: &str = r#"{"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en"}}"#;
+/// Cursor's server keeps the quota of the account Grok Build signs in with.
+const GROK_HOST: &str = "api2.cursor.sh";
+const GROK_PATH: &str = "/aiserver.v1.DashboardService/GetCurrentPeriodUsage";
 const HTTP_TIMEOUT_MS: i32 = 10_000;
 
 pub(crate) fn home() -> Option<PathBuf> {
@@ -45,6 +49,10 @@ pub(crate) fn claude_dir() -> Option<PathBuf> {
 
 fn codex_dir() -> Option<PathBuf> {
     tool_dir("CODEX_HOME", ".codex")
+}
+
+fn grok_dir() -> Option<PathBuf> {
+    tool_dir("GROK_HOME", ".grok")
 }
 
 /// the last readings and waits, kept next to the settings file across launches.
@@ -80,12 +88,24 @@ pub fn antigravity_activity() -> Option<PathBuf> {
     home().map(|h| h.join(".gemini").join("antigravity").join("brain"))
 }
 
+/// Grok Build and Cursor write each conversation's transcript here while they're in use. Grok's own folder isn't
+/// watched: its background service writes there while nobody uses it.
+pub fn grok_activity() -> Vec<PathBuf> {
+    let grok = grok_dir().map(|d| d.join("agent-host").join("projects"));
+    let cursor = home().map(|h| h.join(".cursor").join("projects"));
+    grok.into_iter().chain(cursor).collect()
+}
+
 fn antigravity_daemon_dir() -> Option<PathBuf> {
     home().map(|h| h.join(".gemini").join("antigravity").join("daemon"))
 }
 
 pub fn claude_credentials() -> Option<String> {
     std::fs::read_to_string(claude_dir()?.join(".credentials.json")).ok()
+}
+
+pub fn grok_credentials() -> Option<String> {
+    std::fs::read_to_string(grok_dir()?.join("auth.json")).ok()
 }
 
 /// why a read failed; a read the service turned away for coming too often also says how long it asked to wait.
@@ -107,7 +127,19 @@ impl From<String> for Failure {
 pub fn claude_usage(token: &str) -> Result<String, Failure> {
     let headers = format!("Authorization: Bearer {token}\r\nanthropic-beta: {CLAUDE_BETA}\r\n");
     let request = Request { host: CLAUDE_HOST, port: INTERNET_DEFAULT_HTTPS_PORT, secure: true, path: CLAUDE_PATH };
-    match send(&request, &headers, None)? {
+    answered(send(&request, &headers, None)?)
+}
+
+/// Cursor's usage answered with Grok Build's token, which is never refreshed here either.
+pub fn grok_usage(token: &str) -> Result<String, Failure> {
+    let headers =
+        format!("Authorization: Bearer {token}\r\nContent-Type: application/json\r\nConnect-Protocol-Version: 1\r\n");
+    let request = Request { host: GROK_HOST, port: INTERNET_DEFAULT_HTTPS_PORT, secure: true, path: GROK_PATH };
+    answered(send(&request, &headers, Some("{}"))?)
+}
+
+fn answered(reply: Reply) -> Result<String, Failure> {
+    match reply {
         Reply { status: 200, body, .. } => Ok(body),
         Reply { status: 429, retry_after, .. } => {
             Err(Failure { reason: "status 429".into(), limited: true, retry_after })

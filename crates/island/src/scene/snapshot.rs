@@ -349,7 +349,11 @@ fn page_sheet(light: bool) -> Result<Frame> {
     }
     page(&mut c, Page::System, &state, None)?;
     page(&mut c, Page::Usage, &state, None)?;
-    c.painter.set_usage(usage_sample());
+    let mut usage = usage_sample();
+    c.painter.set_usage(usage.clone());
+    page(&mut c, Page::Usage, &state, None)?;
+    usage.push(grok_sample());
+    c.painter.set_usage(usage);
     page(&mut c, Page::Usage, &state, None)?;
     Ok(stack(&frames))
 }
@@ -371,6 +375,14 @@ fn usage_sample() -> Vec<(Tool, notchee_core::usage::Usage)> {
             },
         ),
     ]
+}
+
+/// the fourth tool, which narrows the others' cards; its month ends more than a week away.
+fn grok_sample() -> (Tool, notchee_core::usage::Usage) {
+    use notchee_core::usage::{Monthly, Usage, Window};
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let w = |used: f32| Some(Window { used, resets_at: Some(now + 1_900_000) });
+    (Tool::Grok, Usage { monthly: Monthly { cursor: w(0.3), other: w(46.0) }, ..Usage::default() })
 }
 
 fn card_sheet() -> Result<Frame> {
@@ -408,6 +420,8 @@ fn card_sheet() -> Result<Frame> {
             remaining: 10,
             resets_at: Some(1_793_180_999),
         },
+        Notice::Usage { tool: Tool::Grok, span: Span::CursorMonthly, remaining: 20, resets_at: Some(1_798_363_986) },
+        Notice::Usage { tool: Tool::Grok, span: Span::OtherMonthly, remaining: 10, resets_at: Some(1_798_363_986) },
         Notice::Agent { turn: notchee_core::agent::Turn::Done, name: "Notchee'de Claude Code bildirimi".into() },
         Notice::Agent { turn: notchee_core::agent::Turn::Asks, name: "notchee".into() },
         Notice::Update { version: "0.2.0".into() },

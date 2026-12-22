@@ -10,6 +10,7 @@ pub struct UsageSettings {
     pub claude: UsageShow,
     pub codex: UsageShow,
     pub antigravity: UsageShow,
+    pub grok: UsageShow,
 }
 
 /// what a tool's rings and numbers count.
@@ -27,6 +28,7 @@ impl UsageSettings {
             Tool::Claude => self.claude,
             Tool::Codex => self.codex,
             Tool::Antigravity => self.antigravity,
+            Tool::Grok => self.grok,
         }
     }
 
@@ -47,6 +49,7 @@ pub(super) const DEFAULT: &str = "\
 claude = \"left\"
 codex = \"left\"
 antigravity = \"left\"
+grok = \"left\"
 
 ";
 

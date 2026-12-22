@@ -92,7 +92,7 @@ const shapes = segButtons('#shape-seg', ['notch', 'island']),
   glowStyles = segButtons('#glow-style-seg', ['line', 'curtain', 'centered']),
   glowScreens = segButtons('#glow-screens-seg', ['island', 'all']),
   channels = segButtons('#update-channel-seg', ['stable', 'nightly']);
-const reads = ['claude', 'codex', 'antigravity'].map(tool => new Element({ tool }));
+const reads = ['claude', 'codex', 'antigravity', 'grok'].map(tool => new Element({ tool }));
 el('#usage-show').querySelectorAll = () => reads;
 const on = bs => bs.find(b => b.classList.contains('on')).dataset.v;
 let saved = [],
@@ -241,7 +241,7 @@ for (const [, src] of fs
   assert.match(el('#pill-left').innerHTML, /^<button class="chip"[^>]*data-id="cover"/);
   assert.match(el('#pill-center').innerHTML, /data-id="mic"/);
   assert.match(el('#pill-right').innerHTML, /data-id="timer".*data-id="bars"/s);
-  assert.match(el('#pill-pool').innerHTML, /data-id="claude".*data-id="codex".*data-id="antigravity"/s);
+  assert.match(el('#pill-pool').innerHTML, /data-id="claude".*data-id="codex".*data-id="antigravity".*data-id="grok"/s);
   assert.match(el('#pill-pool').innerHTML, />Claude</);
   const bars = saved.length + 1;
   el('#bars-switch').listeners.click();
@@ -292,7 +292,7 @@ for (const [, src] of fs
   assert.equal(el('#weekly-switch').getAttribute('aria-checked'), 'true');
   assert.deepEqual(
     reads.map(s => s.value),
-    ['left', 'left', 'left'],
+    ['left', 'left', 'left', 'left'],
     'usage reads as left by default',
   );
   const read = saved.length + 1;

@@ -10,5 +10,5 @@
   "page.system": "Sistem",
   "page.system.detail": "CPU ve RAM, son 60 saniye. Ekrandayken saniyede bir ölçer.",
   "page.usage": "Kullanım",
-  "page.usage.detail": "Claude, Codex ve Antigravity'de kalan hak. Oturumlarını okur; Antigravity'yi yalnız açıkken."
+  "page.usage.detail": "Claude, Codex, Antigravity ve Grok Build'de (Cursor dahil) kalan hak. Oturumlarını okur; Antigravity'yi yalnız açıkken."
 }

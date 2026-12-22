@@ -54,8 +54,8 @@ Caps Lock and Num Lock, microphone and camera in use.
 <img src="docs/images/cards.png" width="100%" alt="Six cards hanging from the top of the screen: volume, charging, a Bluetooth headset connected, Caps Lock on, Claude 5-hour usage at 60%, and a Claude Code turn finished">
 
 **For developers** (all off by default)
-- Remaining usage of Claude, Codex and Antigravity as rings on the pill and on a Usage page, with cards when it
-  runs low or resets.
+- Remaining usage of Claude, Codex, Antigravity and Grok Build (with Cursor) as rings on the pill and on a Usage
+  page, with cards when it runs low or resets.
 - A card, and optionally a light along the screen's top edge, when Claude Code finishes a turn or waits for you.
 
 **Make it yours**
@@ -188,6 +188,8 @@ The developer features above are the only ones that read other apps' data, and o
   `api.anthropic.com` for your usage.
 - **Codex usage** asks your installed Codex CLI (`codex app-server`) on this computer.
 - **Antigravity usage** reads the running Antigravity server's local token and asks it on `127.0.0.1`.
+- **Grok Build usage** reads Grok Build's sign-in token from `auth.json` in its folder and asks `api2.cursor.sh` for
+  the usage of the Cursor account behind it.
 - **Claude Code cards** add hooks to Claude Code's `settings.json`; turning them off, or uninstalling, removes only
   Notchee's own entries.
 

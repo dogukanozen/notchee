@@ -30,9 +30,9 @@
   "personalize.pill.pool": "Hapta gösterilmeyenler",
   "personalize.pill.full": "Sığmıyor",
   "personalize.pill.percent": "Halkanın yanında yüzde",
-  "personalize.pill.percent.detail": "Claude, Codex ve Antigravity kullanımı sayıyla da yazar.",
+  "personalize.pill.percent.detail": "Claude, Codex, Antigravity ve Grok Build kullanımı sayıyla da yazar.",
   "personalize.pill.weekly": "Halkada haftalık",
-  "personalize.pill.weekly.detail": "Claude, Codex ve Antigravity. Kapalıyken hep 5 saatlik pencere.",
+  "personalize.pill.weekly.detail": "Claude, Codex ve Antigravity. Kapalıyken hep 5 saatlik pencere. Grok Build hep ayı gösterir.",
   "personalize.usage": "Yapay zekâ kullanımı",
   "personalize.usage.detail": "Her aracın halka ve sayısı kalanı mı harcananı mı gösterir: kapalı adada, Kullanım sayfasında ve kartlarda.",
   "personalize.usage.left": "Kalan",
@@ -50,5 +50,6 @@
   "personalize.sensitivity.high": "Yüksek",
   "personalize.progress": "İlerleme çubuğu",
   "personalize.progress.detail": "Şarkının altında, geçen süreyle.",
-  "personalize.part.antigravity": "Antigravity"
+  "personalize.part.antigravity": "Antigravity",
+  "personalize.part.grok": "Grok Build"
 }

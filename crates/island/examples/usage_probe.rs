@@ -1,11 +1,13 @@
-//! reads Claude's, Codex's and Antigravity's usage once and, for the given seconds, logs when their activity folders change:
+//! reads every tool's usage once and, for the given seconds, logs when their activity folders change:
 //! `cargo run -p notchee --example usage_probe -- 120`. Prints parsed values only, never tokens or raw answers.
 #![allow(clippy::undocumented_unsafe_blocks)]
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use notchee_core::settings::AiWindow;
-use notchee_core::usage::{Tool, Usage, claude_token, parse_antigravity, parse_claude, parse_codex};
+use notchee_core::usage::{
+    Tool, Usage, claude_token, grok_token, parse_antigravity, parse_claude, parse_codex, parse_grok,
+};
 use notchee_win::usage;
 use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Storage::FileSystem::{
@@ -44,6 +46,15 @@ fn show(tool: Tool, took: Duration, read: Result<Option<Usage>, String>) {
                     u.shown(AiWindow::FiveHour, t),
                     u.shown(AiWindow::Weekly, t)
                 );
+            } else if tool == Tool::Grok {
+                println!(
+                    "{:>11} {:>5}ms cursor models: {} | other models: {} | ring {:?}",
+                    tool.name(),
+                    took.as_millis(),
+                    w(u.monthly.cursor),
+                    w(u.monthly.other),
+                    u.shown(AiWindow::FiveHour, t)
+                );
             } else {
                 println!(
                     "{:>11} {:>5}ms five-hour: {} | weekly: {} | five-hour ring {:?} | weekly ring {:?}",
@@ -61,16 +72,20 @@ fn show(tool: Tool, took: Duration, read: Result<Option<Usage>, String>) {
     }
 }
 
+fn reason(f: usage::Failure) -> String {
+    match f.retry_after {
+        Some(s) => format!("{} (retry after {s} s)", f.reason),
+        None => f.reason,
+    }
+}
+
 fn read(tool: Tool) {
     let start = Instant::now();
     let result = match tool {
         Tool::Claude => {
             let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
             match usage::claude_credentials().and_then(|c| claude_token(&c, ms)) {
-                Some(token) => usage::claude_usage(&token).map(|b| parse_claude(&b)).map_err(|f| match f.retry_after {
-                    Some(s) => format!("{} (retry after {s} s)", f.reason),
-                    None => f.reason,
-                }),
+                Some(token) => usage::claude_usage(&token).map(|b| parse_claude(&b)).map_err(reason),
                 None => Err("no valid token".into()),
             }
         }
@@ -79,6 +94,10 @@ fn read(tool: Tool) {
             None => Err("codex.exe not found".into()),
         },
         Tool::Antigravity => usage::antigravity_usage().map(|b| parse_antigravity(&b)),
+        Tool::Grok => match usage::grok_credentials().and_then(|c| grok_token(&c, now())) {
+            Some(token) => usage::grok_usage(&token).map(|b| parse_grok(&b)).map_err(reason),
+            None => Err("no valid token".into()),
+        },
     };
     show(tool, start.elapsed(), result);
 }
@@ -99,6 +118,7 @@ fn main() {
     ]
     .into_iter()
     .filter_map(|(t, d)| Some((t, d?)))
+    .chain(usage::grok_activity().into_iter().map(|d| (Tool::Grok, d)))
     .collect();
     let mut handles: Vec<(Tool, HANDLE)> = Vec::new();
     for (tool, dir) in &dirs {

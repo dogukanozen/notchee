@@ -25,6 +25,7 @@ fn names(part: Part) -> (HSTRING, HSTRING) {
         Part::Claude => "Claude",
         Part::Codex => "Codex",
         Part::Antigravity => "Antigravity",
+        Part::Grok => "Grok",
     };
     (format!("Pill{name}At").into(), format!("Pill{name}On").into())
 }

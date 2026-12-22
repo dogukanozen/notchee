@@ -122,7 +122,7 @@ lock_keys = true
 # When an app starts using the microphone or camera; while in use, a dot shows in the closed island
 # (orange: microphone, green: camera; \"mic\" in [pill] places it):
 mic_camera = true
-# Cards for Claude's, Codex's and Antigravity's usage, read with their own sign-in: \"steps\" each time
+# Cards for Claude's, Codex's, Antigravity's and Grok Build's usage, read with their own sign-in: \"steps\" each time
 # another ai_usage_step percent of a window is used, \"low\" at 20% and 10% left, \"off\" for none (it
 # isn't read then unless [pill] shows the tool). A window that ran low also shows a card when it starts over:
 ai_usage = \"off\"
@@ -161,7 +161,7 @@ lock_keys = true
 # When an app starts using the microphone or camera; while in use, a dot shows in the closed island
 # (orange: microphone, green: camera; \"mic\" in [pill] places it):
 mic_camera = true
-# Cards for Claude's, Codex's and Antigravity's usage, read with their own sign-in: \"steps\" each time
+# Cards for Claude's, Codex's, Antigravity's and Grok Build's usage, read with their own sign-in: \"steps\" each time
 # another ai_usage_step percent of a window is used, \"low\" at 20% and 10% left, \"off\" for none (it
 # isn't read then unless [pill] shows the tool). A window that ran low also shows a card when it starts over:
 ai_usage = \"off\"

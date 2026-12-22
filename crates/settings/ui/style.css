@@ -2028,6 +2028,9 @@ img.ico {
 .chip[data-id='codex'] .chip-dot {
   background: #0d7dcc;
 }
+.chip[data-id='grok'] .chip-dot {
+  background: #9aa3ad;
+}
 .pill-error {
   min-height: 18px;
   margin: 6px 2px 0;

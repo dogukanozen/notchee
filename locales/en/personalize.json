@@ -30,9 +30,9 @@
   "personalize.pill.pool": "Not in the island",
   "personalize.pill.full": "Doesn't fit",
   "personalize.pill.percent": "Percent beside the ring",
-  "personalize.pill.percent.detail": "Claude's, Codex's and Antigravity's usage as a number too.",
+  "personalize.pill.percent.detail": "Claude's, Codex's, Antigravity's and Grok Build's usage as a number too.",
   "personalize.pill.weekly": "Weekly in the ring",
-  "personalize.pill.weekly.detail": "Claude, Codex and Antigravity. Off: always the 5-hour window while it runs.",
+  "personalize.pill.weekly.detail": "Claude, Codex and Antigravity. Off: always the 5-hour window while it runs. Grok Build always shows its month.",
   "personalize.usage": "AI usage",
   "personalize.usage.detail": "Whether each tool's rings and numbers show what's left or what's spent: in the closed island, on the Usage page and in cards.",
   "personalize.usage.left": "Remaining",
@@ -50,5 +50,6 @@
   "personalize.sensitivity.high": "High",
   "personalize.progress": "Progress bar",
   "personalize.progress.detail": "Under the song, with the elapsed time.",
-  "personalize.part.antigravity": "Antigravity"
+  "personalize.part.antigravity": "Antigravity",
+  "personalize.part.grok": "Grok Build"
 }

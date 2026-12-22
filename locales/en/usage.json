@@ -4,6 +4,8 @@
   "usage.weekly": "Week",
   "usage.gemini": "Gemini",
   "usage.other_models": "Other models",
+  "usage.cursor": "Cursor",
+  "usage.other": "Other",
   "usage.idle": "Idle",
   "usage.sunday": "Sun",
   "usage.monday": "Mon",

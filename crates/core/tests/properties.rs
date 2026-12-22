@@ -288,6 +288,8 @@ proptest! {
         let _ = usage::parse_codex(&text, now);
         let _ = usage::parse_antigravity(&text);
         let _ = usage::parse_antigravity_hub(&text);
+        let _ = usage::parse_grok(&text);
+        let _ = usage::grok_token(&text, now);
         let _ = usage::rpc_id(&text);
         let _ = usage::claude_token(&text, now);
         let _ = usage::parse_kept(&text);

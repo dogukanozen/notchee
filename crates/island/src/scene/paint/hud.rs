@@ -86,11 +86,13 @@ impl Painter {
                     match span {
                         Span::FiveHour | Span::GeminiFiveHour => format!("{} · {}", tool.name(), t!("card.five_hour")),
                         Span::Weekly | Span::GeminiWeekly => format!("{} · {}", tool.name(), t!("card.weekly")),
+                        Span::CursorMonthly => format!("{} · {}", tool.name(), t!("usage.cursor")),
+                        Span::OtherMonthly => format!("{} · {}", tool.name(), t!("card.other")),
                         Span::OtherFiveHour | Span::OtherWeekly => {
                             format!("{} · {}", tool.name(), t!("card.other_models"))
                         }
                     },
-                    match resets_at.filter(|_| !span.is_weekly() && *remaining <= USAGE_CLOCK_BELOW) {
+                    match resets_at.filter(|_| span.is_five_hour() && *remaining <= USAGE_CLOCK_BELOW) {
                         Some(at) => format!("{} · {}", notchee_core::i18n::percent(shown), clock(at)),
                         None => notchee_core::i18n::percent(shown),
                     },

@@ -129,11 +129,18 @@
     claude: () => t('personalize.part.claude'),
     codex: () => t('personalize.part.codex'),
     antigravity: () => t('personalize.part.antigravity'),
+    grok: () => t('personalize.part.grok'),
   };
   const PARTS = Object.keys(NAMES);
   const ZONES = ['left', 'center', 'right'];
   // the tools' colours, the same as `Tool::color` in core/usage.rs; the rings show sample values.
-  const RINGS = { timer: [null, 70], claude: ['#d97757', 62], codex: ['#0d7dcc', 85], antigravity: ['#8e6cef', 80] };
+  const RINGS = {
+    timer: [null, 70],
+    claude: ['#d97757', 62],
+    codex: ['#0d7dcc', 85],
+    antigravity: ['#8e6cef', 80],
+    grok: ['#9aa3ad', 74],
+  };
   function pill() {
     app.settings.pill ??= { left: ['cover'], center: ['mic'], right: ['timer', 'bars'], space: 73, percent: false };
     return app.settings.pill;

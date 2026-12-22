@@ -13,7 +13,7 @@
   "notices.mic_camera": "Microphone and camera",
   "notices.mic_camera.detail": "When an app starts using them. While in use, a dot shows in the closed island: orange for the microphone, green for the camera, side by side when both are in use.",
   "notices.ai_usage": "AI usage",
-  "notices.ai_usage.detail": "How much of Claude's, Codex's and Antigravity's five-hour and weekly usage is left. A window that ran low also shows a card when it renews.",
+  "notices.ai_usage.detail": "How much of Claude's, Codex's and Antigravity's five-hour and weekly usage and Grok Build's monthly usage is left. A window that ran low also shows a card when it renews.",
   "notices.ai_usage.off": "Off",
   "notices.ai_usage.steps": "In steps",
   "notices.ai_usage.low": "When low",
