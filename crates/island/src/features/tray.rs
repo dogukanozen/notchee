@@ -96,21 +96,34 @@ fn data(hwnd: HWND) -> NOTIFYICONDATAW {
     NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: hwnd, uID: ID, ..Default::default() }
 }
 
+fn set_tip(d: &mut NOTIFYICONDATAW, text: &str) {
+    // leave the last element nul so the buffer is always nul-terminated.
+    let limit = d.szTip.len() - 1;
+    for (dst, src) in d.szTip[..limit].iter_mut().zip(text.encode_utf16()) {
+        *dst = src;
+    }
+}
+
 pub fn add(hwnd: HWND) {
+    let tip = Channel::current().tooltip();
     let mut d = data(hwnd);
     d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     d.uCallbackMessage = WM_APP_TRAY;
     d.hIcon = icon();
-    for (dst, src) in d.szTip.iter_mut().zip(Channel::current().name().encode_utf16()) {
-        *dst = src;
-    }
-    d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-    // SAFETY: d is a filled NOTIFYICONDATAW for the island window and the icon is destroyed once after the shell copies it.
+    set_tip(&mut d, tip);
+    let mut ver = data(hwnd);
+    ver.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+    // re-assert the standard tooltip once version 4 is active so the shell never suppresses it.
+    let mut show = data(hwnd);
+    show.uFlags = NIF_TIP | NIF_SHOWTIP;
+    set_tip(&mut show, tip);
+    // SAFETY: d, ver and show are filled NOTIFYICONDATAW structs for the island window, and the icon is destroyed once after the shell copies it.
     unsafe {
         if !Shell_NotifyIconW(NIM_ADD, &d).as_bool() {
             notchee_win::report!("[Shell] tray icon add failed");
         }
-        let _ = Shell_NotifyIconW(NIM_SETVERSION, &d);
+        let _ = Shell_NotifyIconW(NIM_SETVERSION, &ver);
+        let _ = Shell_NotifyIconW(NIM_MODIFY, &show);
         let _ = DestroyIcon(d.hIcon);
     }
     // the shell writes this exe's entry while it adds the icon.
@@ -182,8 +195,10 @@ fn reg(args: &[&str]) -> Option<std::process::Output> {
 
 pub fn refresh(hwnd: HWND) {
     let mut d = data(hwnd);
-    d.uFlags = NIF_ICON;
+    // under NOTIFYICON_VERSION_4, modifying without NIF_SHOWTIP drops the standard tooltip and leaves an empty hover box on Windows 11.
+    d.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
     d.hIcon = icon();
+    set_tip(&mut d, Channel::current().tooltip());
     // SAFETY: d is a filled NOTIFYICONDATAW for the island window and the icon is destroyed once after the shell copies it.
     unsafe {
         let _ = Shell_NotifyIconW(NIM_MODIFY, &d);
@@ -388,5 +403,30 @@ impl Feature for Tray {
 
     fn stop(&self, hwnd: HWND) {
         remove(hwnd);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_tip_encodes_with_nul_terminator() {
+        for text in ["Notchee", "Notchee (Nightly)"] {
+            let mut d = NOTIFYICONDATAW::default();
+            set_tip(&mut d, text);
+            let encoded: Vec<u16> = text.encode_utf16().collect();
+            assert_eq!(&d.szTip[..encoded.len()], encoded.as_slice());
+            assert_eq!(d.szTip[encoded.len()], 0);
+        }
+    }
+
+    #[test]
+    fn set_tip_truncates_and_keeps_nul_terminator() {
+        let long = "a".repeat(200);
+        let mut d = NOTIFYICONDATAW::default();
+        set_tip(&mut d, &long);
+        assert!(d.szTip[..127].iter().all(|&c| c == u16::from(b'a')));
+        assert_eq!(d.szTip[127], 0);
     }
 }

@@ -36,11 +36,19 @@ impl Channel {
         }
     }
 
-    /// the display name Windows shows (tray tooltip, file description).
+    /// the display name Windows shows (file description).
     pub fn name(self) -> &'static str {
         match self {
             Self::Stable => "Notchee",
             Self::Nightly => "Notchee Nightly",
+        }
+    }
+
+    /// the tray tooltip text.
+    pub fn tooltip(self) -> &'static str {
+        match self {
+            Self::Stable => "Notchee",
+            Self::Nightly => "Notchee (Nightly)",
         }
     }
 
@@ -68,5 +76,7 @@ mod tests {
         assert_eq!(Channel::APP_NAME, "Notchee");
         assert_eq!(Channel::Stable.name(), "Notchee");
         assert_eq!(Channel::Nightly.name(), "Notchee Nightly");
+        assert_eq!(Channel::Stable.tooltip(), "Notchee");
+        assert_eq!(Channel::Nightly.tooltip(), "Notchee (Nightly)");
     }
 }
