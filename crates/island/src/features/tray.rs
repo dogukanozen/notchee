@@ -104,19 +104,30 @@ fn set_tip(d: &mut NOTIFYICONDATAW, text: &str) {
     }
 }
 
-pub fn add(hwnd: HWND) {
-    let tip = Channel::current().tooltip();
+/// what the icon is changed through: under NOTIFYICON_VERSION_4 a change without NIF_SHOWTIP drops the standard
+/// tooltip and leaves an empty hover box on Windows 11.
+fn with_tip(hwnd: HWND, flags: NOTIFY_ICON_DATA_FLAGS) -> NOTIFYICONDATAW {
     let mut d = data(hwnd);
-    d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    d.uFlags = flags | NIF_TIP | NIF_SHOWTIP;
+    set_tip(&mut d, &tooltip(Channel::current()));
+    d
+}
+
+fn tooltip(channel: Channel) -> String {
+    match channel {
+        Channel::Stable => Channel::APP_NAME.to_owned(),
+        Channel::Nightly => t!("menu.tooltip_nightly"),
+    }
+}
+
+pub fn add(hwnd: HWND) {
+    let mut d = with_tip(hwnd, NIF_ICON | NIF_MESSAGE);
     d.uCallbackMessage = WM_APP_TRAY;
     d.hIcon = icon();
-    set_tip(&mut d, tip);
     let mut ver = data(hwnd);
     ver.Anonymous.uVersion = NOTIFYICON_VERSION_4;
     // re-assert the standard tooltip once version 4 is active so the shell never suppresses it.
-    let mut show = data(hwnd);
-    show.uFlags = NIF_TIP | NIF_SHOWTIP;
-    set_tip(&mut show, tip);
+    let show = with_tip(hwnd, NOTIFY_ICON_DATA_FLAGS(0));
     // SAFETY: d, ver and show are filled NOTIFYICONDATAW structs for the island window, and the icon is destroyed once after the shell copies it.
     unsafe {
         if !Shell_NotifyIconW(NIM_ADD, &d).as_bool() {
@@ -194,11 +205,8 @@ fn reg(args: &[&str]) -> Option<std::process::Output> {
 }
 
 pub fn refresh(hwnd: HWND) {
-    let mut d = data(hwnd);
-    // under NOTIFYICON_VERSION_4, modifying without NIF_SHOWTIP drops the standard tooltip and leaves an empty hover box on Windows 11.
-    d.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+    let mut d = with_tip(hwnd, NIF_ICON);
     d.hIcon = icon();
-    set_tip(&mut d, Channel::current().tooltip());
     // SAFETY: d is a filled NOTIFYICONDATAW for the island window and the icon is destroyed once after the shell copies it.
     unsafe {
         let _ = Shell_NotifyIconW(NIM_MODIFY, &d);
@@ -409,6 +417,17 @@ impl Feature for Tray {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_change_keeps_the_tooltip() {
+        for flags in [NIF_ICON | NIF_MESSAGE, NIF_ICON, NOTIFY_ICON_DATA_FLAGS(0)] {
+            let d = with_tip(HWND::default(), flags);
+            assert!(d.uFlags.contains(flags | NIF_TIP | NIF_SHOWTIP));
+            assert_ne!(d.szTip[0], 0);
+        }
+        assert_eq!(tooltip(Channel::Stable), "Notchee");
+        assert_eq!(tooltip(Channel::Nightly), "Notchee (Nightly)");
+    }
 
     #[test]
     fn set_tip_encodes_with_nul_terminator() {

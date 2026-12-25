@@ -79,8 +79,16 @@ pub fn parse(text: &str) -> Result<Settings, String> {
 pub fn write(text: &str, base: Option<&Settings>, s: &Settings) -> String {
     let defaults: DocumentMut = default_file().parse().unwrap();
     let mut doc: DocumentMut = text.parse().unwrap_or_else(|_| defaults.clone());
-    let base = base.map(document);
-    merge(doc.as_table_mut(), document(s).as_table(), base.as_ref().map(|b| b.as_table()), defaults.as_table());
+    let mut base = base.map(|b| (b, document(b)));
+    // the number and the id name one screen, so changing either writes both over an edit made meanwhile.
+    if let Some((b, doc)) = &mut base
+        && (b.island.monitor, &b.island.monitor_id) != (s.island.monitor, &s.island.monitor_id)
+        && let Some(island) = doc.get_mut("island").and_then(Item::as_table_mut)
+    {
+        island.remove("monitor");
+        island.remove("monitor_id");
+    }
+    merge(doc.as_table_mut(), document(s).as_table(), base.as_ref().map(|(_, b)| b.as_table()), defaults.as_table());
     doc.to_string()
 }
 
@@ -180,6 +188,19 @@ mod tests {
         let text = write(&outside, Some(&base), &s);
         let got = parse(&text).unwrap();
         assert_eq!((got.island.monitor, got.volume.hud), (2, false));
+    }
+
+    #[test]
+    fn write_never_mixes_two_screens() {
+        let mut base = Settings::default();
+        base.island.monitor = 2;
+        let mut s = base.clone();
+        s.island.monitor = 0;
+        let outside = "[island]\nmonitor = 3\nmonitor_id = \"B\"\n";
+        let got = parse(&write(outside, Some(&base), &s)).unwrap();
+        assert!(got.island.on_main_screen(), "{:?}", got.island);
+        let got = parse(&write(outside, Some(&base), &base)).unwrap();
+        assert_eq!((got.island.monitor, got.island.monitor_id.as_str()), (3, "B"), "untouched here, so it stays");
     }
 
     #[test]

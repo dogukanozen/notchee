@@ -14,21 +14,28 @@ fn model(id: &str) -> &str {
     id.split('#').next().unwrap_or_default()
 }
 
-/// the picked screen among the connected ones' numbers and ids, or `None` while it isn't connected. The same
-/// model on another port still counts when there is only one of it.
-pub fn chosen(island: &IslandSettings, connected: &[(u32, &str)]) -> Option<usize> {
+/// the number of the picked screen among the connected ones' numbers and ids, or `None` while it isn't connected;
+/// a duplicated screen comes once per monitor. The same model on another port counts when only one screen has it.
+pub fn chosen(island: &IslandSettings, connected: &[(u32, &str)]) -> Option<u32> {
     let want = island.monitor_id.as_str();
     if want.is_empty() {
-        return connected.iter().position(|(number, _)| *number == island.monitor);
+        return connected.iter().map(|(number, _)| *number).find(|number| *number == island.monitor);
     }
-    if let Some(exact) = connected.iter().position(|(_, id)| *id == want) {
-        return Some(exact);
+    if let Some((number, _)) = connected.iter().find(|(_, id)| *id == want) {
+        return Some(*number);
     }
-    let mut same = connected.iter().enumerate().filter(|(_, (_, id))| !id.is_empty() && model(id) == model(want));
-    match (same.next(), same.next()) {
-        (Some((at, _)), None) => Some(at),
-        _ => None,
-    }
+    let mut same = connected.iter().filter(|(_, id)| !id.is_empty() && model(id) == model(want)).map(|(n, _)| *n);
+    let first = same.next()?;
+    same.all(|number| number == first).then_some(first)
+}
+
+/// a window position: the screen's handle, then left and top in pixels.
+pub type Spot = (isize, i32, i32);
+
+/// whether the window can stay as it is. Windows moves windows itself when screens change, so the spot last asked
+/// for proves nothing without `at`, where the window really is; while our own move runs it is still on its way.
+pub fn settled(asked: Option<Spot>, want: Spot, at: Option<(i32, i32)>, moving: bool) -> bool {
+    asked == Some(want) && (moving || at.is_none_or(|at| at == (want.1, want.2)))
 }
 
 #[cfg(test)]
@@ -55,8 +62,8 @@ mod tests {
     #[test]
     fn a_renumbered_screen_is_still_found() {
         let s = picked(2, DELL);
-        assert_eq!(chosen(&s, &[(1, LAPTOP), (2, DELL)]), Some(1));
-        assert_eq!(chosen(&s, &[(1, LAPTOP), (2, TOUCH), (3, DELL)]), Some(2));
+        assert_eq!(chosen(&s, &[(1, LAPTOP), (2, DELL)]), Some(2));
+        assert_eq!(chosen(&s, &[(1, LAPTOP), (2, TOUCH), (3, DELL)]), Some(3));
     }
 
     #[test]
@@ -68,14 +75,33 @@ mod tests {
     #[test]
     fn another_port_counts_only_when_the_model_is_unique() {
         let s = picked(3, DELL);
-        assert_eq!(chosen(&s, &[(1, LAPTOP), (2, DELL_ELSEWHERE)]), Some(1));
-        assert_eq!(chosen(&s, &[(1, DELL_ELSEWHERE), (2, DELL)]), Some(1), "the exact one wins");
+        assert_eq!(chosen(&s, &[(1, LAPTOP), (2, DELL_ELSEWHERE)]), Some(2));
+        assert_eq!(chosen(&s, &[(1, DELL_ELSEWHERE), (2, DELL)]), Some(2), "the exact one wins");
         assert_eq!(chosen(&s, &[(1, DELL_ELSEWHERE), (2, "DELD116#4&341e6355&0&UID9")]), None);
     }
 
     #[test]
+    fn a_duplicated_screen_is_found_by_either_monitor() {
+        let both = [(1, LAPTOP), (2, TOUCH), (2, DELL)];
+        assert_eq!(chosen(&picked(3, DELL), &both), Some(2));
+        assert_eq!(chosen(&picked(3, TOUCH), &both), Some(2));
+        assert_eq!(chosen(&picked(3, DELL), &[(1, LAPTOP), (2, DELL_ELSEWHERE), (2, "DELD116#9")]), Some(2));
+    }
+
+    #[test]
+    fn a_window_moved_from_outside_is_not_settled() {
+        let want = (7, 2608, 14);
+        assert!(settled(Some(want), want, Some((2608, 14)), false));
+        assert!(!settled(Some(want), want, Some((2608, 0)), false), "pushed off the top edge");
+        assert!(settled(Some(want), want, Some((2608, 0)), true), "our own move is under way");
+        assert!(settled(Some(want), want, None, false), "an unreadable position is no reason to move");
+        assert!(!settled(None, want, Some((2608, 14)), false), "never placed");
+        assert!(!settled(Some((8, 2608, 14)), want, Some((2608, 14)), false), "another screen");
+    }
+
+    #[test]
     fn without_an_id_the_number_decides() {
-        assert_eq!(chosen(&picked(2, ""), &[(1, LAPTOP), (2, TOUCH)]), Some(1));
+        assert_eq!(chosen(&picked(2, ""), &[(1, LAPTOP), (2, TOUCH)]), Some(2));
         assert_eq!(chosen(&picked(3, ""), &[(1, LAPTOP), (2, TOUCH)]), None);
     }
 }

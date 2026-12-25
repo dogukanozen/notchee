@@ -7,8 +7,8 @@ use windows::core::{BOOL, PCWSTR};
 
 pub struct Display {
     pub number: u32,
-    /// from `screen::id`; empty when Windows names no monitor behind the display.
-    pub id: String,
+    /// from `screen::id`, one per monitor: a duplicated display has several, and none when Windows names none.
+    pub ids: Vec<String>,
     pub primary: bool,
     pub size: (i32, i32),
     pub handle: HMONITOR,
@@ -28,7 +28,7 @@ pub fn list() -> Vec<Display> {
                 let r = info.monitorInfo.rcMonitor;
                 out.push(Display {
                     number,
-                    id: monitor_id(&info.szDevice),
+                    ids: monitor_ids(&info.szDevice),
                     primary: info.monitorInfo.dwFlags & 1 != 0, // MONITORINFOF_PRIMARY
                     size: (r.right - r.left, r.bottom - r.top),
                     handle: mon,
@@ -51,11 +51,19 @@ pub fn chosen<'a>(island: &IslandSettings, displays: &'a [Display]) -> Option<&'
     if island.on_main_screen() {
         return displays.iter().find(|d| d.primary);
     }
-    let connected: Vec<_> = displays.iter().map(|d| (d.number, d.id.as_str())).collect();
-    screen::chosen(island, &connected).map(|at| &displays[at])
+    let connected: Vec<_> = displays
+        .iter()
+        .flat_map(|d| {
+            let unnamed = d.ids.is_empty().then_some("");
+            d.ids.iter().map(String::as_str).chain(unnamed).map(|id| (d.number, id))
+        })
+        .collect();
+    let number = screen::chosen(island, &connected)?;
+    displays.iter().find(|d| d.number == number)
 }
 
-fn monitor_id(device: &[u16; 32]) -> String {
+fn monitor_ids(device: &[u16; 32]) -> Vec<String> {
+    let mut ids = Vec::new();
     for at in 0.. {
         let mut found = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
         // SAFETY: device is the nul-terminated name Windows gave and found carries its cb.
@@ -66,8 +74,8 @@ fn monitor_id(device: &[u16; 32]) -> String {
         }
         if found.StateFlags.contains(DISPLAY_DEVICE_ACTIVE) {
             let len = found.DeviceID.iter().position(|&c| c == 0).unwrap_or(found.DeviceID.len());
-            return screen::id(&String::from_utf16_lossy(&found.DeviceID[..len])).unwrap_or_default().to_owned();
+            ids.extend(screen::id(&String::from_utf16_lossy(&found.DeviceID[..len])).map(str::to_owned));
         }
     }
-    String::new()
+    ids
 }

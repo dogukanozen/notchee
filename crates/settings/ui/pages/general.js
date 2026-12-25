@@ -42,11 +42,16 @@
     renderMonitors();
     save();
   });
-  $('#monitors').addEventListener('click', e => {
+  $('#monitors').addEventListener('click', async e => {
     const m = e.target.closest('.monitor');
     if (!m) return;
+    const { n: shown, id: shownId } = m.dataset;
+    // screens may have changed since they were drawn, so the click counts only if that one is still there.
+    const now = await call('displays', { island: app.settings.island });
+    const picked = now.find(d => (shownId ? d.id === shownId : d.number === +shown));
+    if (!picked) return renderMonitors();
     const { island } = app.settings;
-    const [n, id] = m.dataset.primary === 'true' ? [0, ''] : [+m.dataset.n, m.dataset.id];
+    const [n, id] = picked.primary ? [0, ''] : [picked.number, picked.id];
     if (n === island.monitor && id === island.monitor_id) return;
     island.monitor = n;
     island.monitor_id = id;

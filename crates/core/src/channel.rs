@@ -44,14 +44,6 @@ impl Channel {
         }
     }
 
-    /// the tray tooltip text.
-    pub fn tooltip(self) -> &'static str {
-        match self {
-            Self::Stable => "Notchee",
-            Self::Nightly => "Notchee (Nightly)",
-        }
-    }
-
     /// when the release workflows built this exe, `YYYYMMDD-HHMM` in UTC (`NOTCHEE_BUILT`); `None` for a local build.
     pub fn built() -> Option<&'static str> {
         option_env!("NOTCHEE_BUILT").filter(|t| crate::update::is_stamp(t))
@@ -76,7 +68,5 @@ mod tests {
         assert_eq!(Channel::APP_NAME, "Notchee");
         assert_eq!(Channel::Stable.name(), "Notchee");
         assert_eq!(Channel::Nightly.name(), "Notchee Nightly");
-        assert_eq!(Channel::Stable.tooltip(), "Notchee");
-        assert_eq!(Channel::Nightly.tooltip(), "Notchee (Nightly)");
     }
 }

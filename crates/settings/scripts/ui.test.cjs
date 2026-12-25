@@ -106,7 +106,8 @@ let saved = [],
   applyResult = null,
   checkCalls = [],
   applyCalls = 0,
-  openCalls = 0;
+  openCalls = 0,
+  screens = [];
 const events = {};
 const initial = {
   island: { hotkey: 'Win+Shift+D', monitor: 0, follow_mouse: false, lock: 'right', lock_hotkey: '' },
@@ -139,7 +140,8 @@ const backend = {
       };
     }
     if (name === 'load') return structuredClone(initial);
-    if (name === 'displays' || name === 'apps' || name === 'icons') return [];
+    if (name === 'displays') return screens;
+    if (name === 'apps' || name === 'icons') return [];
     if (name === 'record_hotkey') return nextHotkey;
     if (name === 'build_channel') return buildChannel;
     if (name === 'ready_update') return readyResult;
@@ -565,12 +567,17 @@ for (const [, src] of fs
     const { monitor, monitor_id } = saved.at(-1).island;
     return [monitor, monitor_id];
   };
-  assert.deepEqual(await pickScreen({ n: '3', id: 'DELD116#1', primary: 'false' }), [3, 'DELD116#1']);
-  assert.deepEqual(
-    await pickScreen({ n: '1', id: 'AUO0291#1', primary: 'true' }),
-    [0, ''],
-    'the main screen has no id',
-  );
+  const laptop = { number: 1, id: 'AUO0291#1', primary: true, chosen: true, width: 1920, height: 1080 };
+  const dell = { number: 3, id: 'DELD116#1', primary: false, chosen: false, width: 1920, height: 1080 };
+  screens = [laptop, dell];
+  assert.deepEqual(await pickScreen({ n: '2', id: 'DELD116#1' }), [3, 'DELD116#1'], 'renumbered since it was drawn');
+  screens = [laptop, { ...dell, number: 2, id: 'VSCD039#1' }];
+  const unsaved = saved.length;
+  await el('#monitors').listeners.click({ target: { closest: () => ({ dataset: { n: '2', id: 'GONE#1' } }) } });
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(saved.length, unsaved, 'a screen that is gone is not saved');
+  assert.match(el('#monitors').innerHTML, /data-id="VSCD039#1"/, 'the list is drawn again');
+  assert.deepEqual(await pickScreen({ n: '1', id: 'AUO0291#1' }), [0, ''], 'the main screen has no id');
   const lockHk = saved.length + 1;
   nextHotkey = 'Win+Shift+L';
   el('#lock-hotkey').listeners.click({ stopPropagation() {} });

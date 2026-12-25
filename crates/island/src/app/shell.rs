@@ -58,7 +58,7 @@ static PILL: AtomicU32 = AtomicU32::new(0);
 thread_local! {
     static SCENE: RefCell<Option<scene::Scene>> = const { RefCell::new(None) };
     static LAYOUT: Cell<Option<Layout>> = const { Cell::new(None) };
-    static PLACED: Cell<Option<(isize, i32, i32)>> = const { Cell::new(None) };
+    static PLACED: Cell<Option<notchee_core::screen::Spot>> = const { Cell::new(None) };
     static PLACING: Cell<bool> = const { Cell::new(false) };
     static USER_HIDDEN: Cell<bool> = const { Cell::new(false) };
     static FULLSCREEN: Cell<bool> = const { Cell::new(false) };
@@ -489,10 +489,9 @@ pub fn place(hwnd: HWND, m: &Metrics) -> Result<Option<Layout>> {
         let layout = Layout { width: w as u32, height: h as u32, dpi };
         let placed = (mon.0 as isize, x, y);
         let rebuild = PLACED.get().map(|p| p.0) != Some(placed.0) || LAYOUT.get() != Some(layout);
-        // Windows moves windows itself when screens change, so the spot last asked for may not be where it is.
-        let mut at = RECT::default();
-        let strayed = !PLACING.get() && GetWindowRect(hwnd, &mut at).is_ok() && (at.left, at.top) != (x, y);
-        if PLACED.get() == Some(placed) && !rebuild && !strayed {
+        let mut r = RECT::default();
+        let at = GetWindowRect(hwnd, &mut r).is_ok().then_some((r.left, r.top));
+        if !rebuild && notchee_core::screen::settled(PLACED.get(), placed, at, PLACING.get()) {
             return Ok(None);
         }
         // the move reports DPI changes synchronously, so state is written first to avoid placing twice.

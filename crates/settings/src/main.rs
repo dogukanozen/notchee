@@ -278,7 +278,7 @@ fn displays(island: IslandSettings) -> Vec<Display> {
         .map(|d| Display {
             chosen: chosen == Some(d.number),
             number: d.number,
-            id: d.id,
+            id: d.ids.into_iter().next().unwrap_or_default(),
             primary: d.primary,
             width: d.size.0,
             height: d.size.1,
