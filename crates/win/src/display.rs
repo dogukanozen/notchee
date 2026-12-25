@@ -1,9 +1,14 @@
+use notchee_core::screen;
+use notchee_core::settings::IslandSettings;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::core::BOOL;
+use windows::Win32::UI::WindowsAndMessaging::EDD_GET_DEVICE_INTERFACE_NAME;
+use windows::core::{BOOL, PCWSTR};
 
 pub struct Display {
     pub number: u32,
+    /// from `screen::id`; empty when Windows names no monitor behind the display.
+    pub id: String,
     pub primary: bool,
     pub size: (i32, i32),
     pub handle: HMONITOR,
@@ -23,6 +28,7 @@ pub fn list() -> Vec<Display> {
                 let r = info.monitorInfo.rcMonitor;
                 out.push(Display {
                     number,
+                    id: monitor_id(&info.szDevice),
                     primary: info.monitorInfo.dwFlags & 1 != 0, // MONITORINFOF_PRIMARY
                     size: (r.right - r.left, r.bottom - r.top),
                     handle: mon,
@@ -38,4 +44,30 @@ pub fn list() -> Vec<Display> {
     }
     out.sort_by_key(|d| d.number);
     out
+}
+
+/// the screen the settings pick, or `None` while it isn't connected.
+pub fn chosen<'a>(island: &IslandSettings, displays: &'a [Display]) -> Option<&'a Display> {
+    if island.on_main_screen() {
+        return displays.iter().find(|d| d.primary);
+    }
+    let connected: Vec<_> = displays.iter().map(|d| (d.number, d.id.as_str())).collect();
+    screen::chosen(island, &connected).map(|at| &displays[at])
+}
+
+fn monitor_id(device: &[u16; 32]) -> String {
+    for at in 0.. {
+        let mut found = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+        // SAFETY: device is the nul-terminated name Windows gave and found carries its cb.
+        let more =
+            unsafe { EnumDisplayDevicesW(PCWSTR(device.as_ptr()), at, &mut found, EDD_GET_DEVICE_INTERFACE_NAME) };
+        if !more.as_bool() {
+            break;
+        }
+        if found.StateFlags.contains(DISPLAY_DEVICE_ACTIVE) {
+            let len = found.DeviceID.iter().position(|&c| c == 0).unwrap_or(found.DeviceID.len());
+            return screen::id(&String::from_utf16_lossy(&found.DeviceID[..len])).unwrap_or_default().to_owned();
+        }
+    }
+    String::new()
 }

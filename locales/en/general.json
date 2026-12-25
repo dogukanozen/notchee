@@ -9,7 +9,7 @@
   "general.follow.detail": "The island moves to the screen the mouse is on. It checks the mouse all the time, so it does a little work.",
   "general.monitor.primary": "Main screen",
   "general.monitor.number": "Screen {number}",
-  "general.monitor.missing": "Screen {number} isn't connected; the island stays on the main screen.",
+  "general.monitor.missing": "The screen you picked isn't connected; the island stays on the main screen.",
   "general.language": "Language",
   "general.language.detail": "System follows the Windows display language.",
   "general.language.system": "System",

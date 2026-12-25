@@ -10,33 +10,32 @@
     got === want ? status(t('settings.saved'), 'flash') : status(t('general.startup.failed'), 'error');
   });
 
-  let displays = [];
+  let asked = 0;
   const followSw = $('#follow-switch');
-  function renderMonitors() {
+  async function renderMonitors() {
     const box = $('#monitors');
-    const want = app.settings.island.monitor;
     followSw.setAttribute('aria-checked', app.settings.island.follow_mouse);
     box.classList.toggle('follow', app.settings.island.follow_mouse);
-    const found = displays.find(d => d.number === want);
-    const active = d => (want === 0 || !found ? d.primary : d.number === want);
+    const turn = ++asked;
+    const displays = await call('displays', { island: app.settings.island });
+    if (turn !== asked) return;
+    const found = displays.some(d => d.chosen);
+    const active = d => (found ? d.chosen : d.primary);
     const widest = Math.max(...displays.map(d => d.width), 1);
     box.innerHTML = displays
       .map(d => {
         const w = Math.round((120 * d.width) / widest);
         const h = Math.round((w * d.height) / d.width);
         return (
-          `<button class="monitor${active(d) ? ' active' : ''}" data-n="${d.number}" data-primary="${d.primary}" aria-pressed="${active(d)}">` +
+          `<button class="monitor${active(d) ? ' active' : ''}" data-n="${d.number}" data-id="${esc(d.id)}" data-primary="${d.primary}" aria-pressed="${active(d)}">` +
           `<span class="screen" style="width:${w}px;height:${h}px"><span class="mini-island"></span></span>` +
           `<span class="m-name">${esc(d.primary ? t('general.monitor.primary') : t('general.monitor.number', { number: d.number }))}</span><span class="m-sub">${d.width} × ${d.height}</span></button>`
         );
       })
       .join('');
     box.parentElement.querySelector('.monitors-note')?.remove();
-    if (want !== 0 && !found)
-      box.insertAdjacentHTML(
-        'afterend',
-        `<div class="monitors-note">${esc(t('general.monitor.missing', { number: want }))}</div>`,
-      );
+    if (displays.length && !found)
+      box.insertAdjacentHTML('afterend', `<div class="monitors-note">${esc(t('general.monitor.missing'))}</div>`);
   }
   followSw.addEventListener('click', () => {
     app.settings.island.follow_mouse = !app.settings.island.follow_mouse;
@@ -46,9 +45,11 @@
   $('#monitors').addEventListener('click', e => {
     const m = e.target.closest('.monitor');
     if (!m) return;
-    const n = m.dataset.primary === 'true' ? 0 : +m.dataset.n;
-    if (n === app.settings.island.monitor) return;
-    app.settings.island.monitor = n;
+    const { island } = app.settings;
+    const [n, id] = m.dataset.primary === 'true' ? [0, ''] : [+m.dataset.n, m.dataset.id];
+    if (n === island.monitor && id === island.monitor_id) return;
+    island.monitor = n;
+    island.monitor_id = id;
     renderMonitors();
     save();
   });
@@ -79,9 +80,7 @@
 
   return {
     async load() {
-      let startup;
-      [displays, startup] = await Promise.all([call('displays'), call('startup_enabled')]);
-      startSw.setAttribute('aria-checked', startup);
+      startSw.setAttribute('aria-checked', await call('startup_enabled'));
     },
     render() {
       renderLanguage();

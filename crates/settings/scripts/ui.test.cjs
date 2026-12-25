@@ -558,6 +558,19 @@ for (const [, src] of fs
   while (saved.length < follow && Date.now() < until + 4000) await new Promise(r => setTimeout(r, 2));
   assert.equal(saved.at(-1).island.follow_mouse, true);
   assert.equal(el('#monitors').classList.contains('follow'), true);
+  const pickScreen = async dataset => {
+    const next = saved.length + 1;
+    el('#monitors').listeners.click({ target: { closest: () => ({ dataset }) } });
+    while (saved.length < next && Date.now() < until + 5000) await new Promise(r => setTimeout(r, 2));
+    const { monitor, monitor_id } = saved.at(-1).island;
+    return [monitor, monitor_id];
+  };
+  assert.deepEqual(await pickScreen({ n: '3', id: 'DELD116#1', primary: 'false' }), [3, 'DELD116#1']);
+  assert.deepEqual(
+    await pickScreen({ n: '1', id: 'AUO0291#1', primary: 'true' }),
+    [0, ''],
+    'the main screen has no id',
+  );
   const lockHk = saved.length + 1;
   nextHotkey = 'Win+Shift+L';
   el('#lock-hotkey').listeners.click({ stopPropagation() {} });

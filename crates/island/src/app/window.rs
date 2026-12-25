@@ -136,6 +136,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             shell::relocate(hwnd);
             LRESULT(0)
         }
+        WM_MOVE => {
+            shell::moved(hwnd);
+            LRESULT(0)
+        }
         settings::WM_APP_SETTINGS => {
             settings_changed(hwnd);
             LRESULT(0)

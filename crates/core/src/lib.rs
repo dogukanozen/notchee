@@ -17,6 +17,7 @@ pub mod menu;
 pub mod meter;
 pub mod mixer;
 pub mod ring;
+pub mod screen;
 pub mod settings;
 pub mod spring;
 pub mod startup;

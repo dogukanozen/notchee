@@ -10,7 +10,7 @@ use notchee_core::channel::Channel;
 use notchee_core::content::{Part, PillPlan};
 use notchee_core::i18n;
 use notchee_core::island::Metrics;
-use notchee_core::settings::{PillSettings, Settings, TOUR_ARG, default_file};
+use notchee_core::settings::{IslandSettings, PillSettings, Settings, TOUR_ARG, default_file};
 use notchee_core::update::Staged;
 use notchee_win::update::StageProgress;
 use notchee_win::{display, startup};
@@ -262,16 +262,27 @@ fn locale(language: String) -> Locale {
 #[derive(Serialize)]
 struct Display {
     number: u32,
+    id: String,
+    /// the one the settings pick; none while it isn't connected.
+    chosen: bool,
     primary: bool,
     width: i32,
     height: i32,
 }
 
 #[tauri::command]
-fn displays() -> Vec<Display> {
-    display::list()
-        .into_iter()
-        .map(|d| Display { number: d.number, primary: d.primary, width: d.size.0, height: d.size.1 })
+fn displays(island: IslandSettings) -> Vec<Display> {
+    let list = display::list();
+    let chosen = display::chosen(&island, &list).map(|d| d.number);
+    list.into_iter()
+        .map(|d| Display {
+            chosen: chosen == Some(d.number),
+            number: d.number,
+            id: d.id,
+            primary: d.primary,
+            width: d.size.0,
+            height: d.size.1,
+        })
         .collect()
 }
 

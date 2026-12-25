@@ -25,6 +25,7 @@
     island: {
       hotkey: 'Win+Shift+D',
       monitor: 0,
+      monitor_id: '',
       follow_mouse: false,
       lock: 'right',
       lock_hotkey: '',
@@ -137,9 +138,16 @@
       }
       return { width, content, cap: 360, fits: content <= 360, parts: parts.length ? parts : null };
     },
-    displays: () => [
-      { number: 1, primary: true, width: 2560, height: 1440 },
-      { number: 2, primary: false, width: 1920, height: 1080 },
+    displays: ({ island }) => [
+      { number: 1, id: 'AUO0291#1', primary: true, chosen: !island.monitor_id, width: 2560, height: 1440 },
+      {
+        number: 2,
+        id: 'DELD116#1',
+        primary: false,
+        chosen: island.monitor_id === 'DELD116#1',
+        width: 1920,
+        height: 1080,
+      },
     ],
   };
   window.backend = {

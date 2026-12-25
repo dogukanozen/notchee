@@ -9,7 +9,7 @@
   "general.follow.detail": "Ada farenin bulunduğu ekrana geçer. Fareyi sürekli yokladığı için az da olsa iş yapar.",
   "general.monitor.primary": "Ana ekran",
   "general.monitor.number": "Ekran {number}",
-  "general.monitor.missing": "Ekran {number} bağlı değil, ada ana ekranda duruyor.",
+  "general.monitor.missing": "Seçtiğin ekran bağlı değil, ada ana ekranda duruyor.",
   "general.language": "Dil",
   "general.language.detail": "Sistem, Windows'un görüntüleme dilini izler.",
   "general.language.system": "Sistem",

@@ -11,6 +11,8 @@ pub struct IslandSettings {
     #[serde(deserialize_with = "hotkey", serialize_with = "hotkey_text")]
     pub hotkey: Option<Hotkey>,
     pub monitor: u32,
+    /// from `screen::id`; empty in files older than it, where the number decides.
+    pub monitor_id: String,
     pub follow_mouse: bool,
     /// right by default since touchpads rarely have a middle button.
     pub lock: MouseButton,
@@ -25,12 +27,19 @@ impl Default for IslandSettings {
         Self {
             hotkey: "Win+Shift+D".parse().ok(),
             monitor: 0,
+            monitor_id: String::new(),
             follow_mouse: false,
             lock: MouseButton::Right,
             lock_hotkey: None,
             fullscreen: Fullscreen::Alerts,
             autohide: Autohide::Off,
         }
+    }
+}
+
+impl IslandSettings {
+    pub fn on_main_screen(&self) -> bool {
+        self.monitor == 0 && self.monitor_id.is_empty()
     }
 }
 
@@ -155,6 +164,9 @@ hotkey = \"Win+Shift+D\"
 # Screen the island sits on: 0 is the main screen; 1, 2… are Windows display numbers. Falls back
 # to the main screen if not connected.
 monitor = 0
+# Which screen that is, filled in by the settings app: Windows can renumber screens when one is
+# connected or removed. While set, it decides instead of the number; clear it to go by the number.
+monitor_id = \"\"
 # Move the island to the screen the mouse is on; when on, `monitor` is ignored. Polls the mouse a
 # few times a second (a small but constant cost).
 follow_mouse = false
@@ -206,6 +218,19 @@ mod tests {
         assert!(text.contains("# Move the island to the screen") && text.contains("follow_mouse = true"));
         assert_eq!(parse(&text), Ok(s));
         assert!(!parse("[island]\nmonitor = 2\n").unwrap().island.follow_mouse, "old files stay put");
+    }
+
+    #[test]
+    fn monitor_id_defaults_empty_and_round_trips() {
+        let old = parse("[island]\nmonitor = 2\n").unwrap();
+        assert_eq!((old.island.monitor, old.island.monitor_id.as_str()), (2, ""), "old files go by the number");
+        assert!(!old.island.on_main_screen() && Settings::default().island.on_main_screen());
+        let mut s = Settings::default();
+        s.island.monitor = 3;
+        s.island.monitor_id = "DELD116#4&341e6355&0&UID4145".into();
+        let text = write(&default_file(), None, &s);
+        assert!(text.contains("# Which screen that is"));
+        assert_eq!(parse(&text), Ok(s));
     }
 
     #[test]

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, AtomicU32, Ordering};
 use notchee_core::conceal::{self, Conceal, Screen};
 use notchee_core::i18n;
 use notchee_core::island::{Metrics, Mode};
-use notchee_core::settings::{Settings, Shape};
+use notchee_core::settings::{IslandSettings, Settings, Shape};
 use notchee_win::display;
 use notchee_win::window::{cursor, kill_timer, post, set_timer};
 use windows::Win32::Foundation::*;
@@ -59,6 +59,7 @@ thread_local! {
     static SCENE: RefCell<Option<scene::Scene>> = const { RefCell::new(None) };
     static LAYOUT: Cell<Option<Layout>> = const { Cell::new(None) };
     static PLACED: Cell<Option<(isize, i32, i32)>> = const { Cell::new(None) };
+    static PLACING: Cell<bool> = const { Cell::new(false) };
     static USER_HIDDEN: Cell<bool> = const { Cell::new(false) };
     static FULLSCREEN: Cell<bool> = const { Cell::new(false) };
     static MAXIMIZED: Cell<bool> = const { Cell::new(false) };
@@ -388,7 +389,7 @@ const TIMER_FOLLOW: usize = ids::timer("shell.follow");
 fn chosen_monitor() -> HMONITOR {
     let island = settings::current().island;
     if !island.follow_mouse {
-        return monitor(island.monitor);
+        return picked_monitor(&island);
     }
     let followed = HMONITOR(FOLLOWED.get() as _);
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -455,16 +456,16 @@ fn finish_move(hwnd: HWND) {
     update_fullscreen(hwnd);
 }
 
-pub fn monitor(n: u32) -> HMONITOR {
+fn picked_monitor(island: &IslandSettings) -> HMONITOR {
     // SAFETY: MonitorFromPoint takes plain values.
     let primary = unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) };
-    if n == 0 {
+    if island.on_main_screen() {
         return primary;
     }
-    match display::list().into_iter().find(|d| d.number == n) {
+    match display::chosen(island, &display::list()) {
         Some(d) => d.handle,
         None => {
-            notchee_win::report!(r"[Shell] \\.\DISPLAY{n} not connected, using the main screen");
+            notchee_win::report!("[Shell] the picked screen is not connected, using the main screen");
             primary
         }
     }
@@ -488,14 +489,27 @@ pub fn place(hwnd: HWND, m: &Metrics) -> Result<Option<Layout>> {
         let layout = Layout { width: w as u32, height: h as u32, dpi };
         let placed = (mon.0 as isize, x, y);
         let rebuild = PLACED.get().map(|p| p.0) != Some(placed.0) || LAYOUT.get() != Some(layout);
-        if PLACED.get() == Some(placed) && !rebuild {
+        // Windows moves windows itself when screens change, so the spot last asked for may not be where it is.
+        let mut at = RECT::default();
+        let strayed = !PLACING.get() && GetWindowRect(hwnd, &mut at).is_ok() && (at.left, at.top) != (x, y);
+        if PLACED.get() == Some(placed) && !rebuild && !strayed {
             return Ok(None);
         }
         // the move reports DPI changes synchronously, so state is written first to avoid placing twice.
         PLACED.set(Some(placed));
         LAYOUT.set(Some(layout));
-        SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, w, h, SWP_NOACTIVATE)?;
+        let outer = PLACING.replace(true);
+        let moved = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, w, h, SWP_NOACTIVATE);
+        PLACING.set(outer);
+        moved?;
         Ok(rebuild.then_some(layout))
+    }
+}
+
+/// puts the island back when something other than `place` moved its window.
+pub fn moved(hwnd: HWND) {
+    if !PLACING.get() && PLACED.get().is_some() {
+        relocate(hwnd);
     }
 }
 
