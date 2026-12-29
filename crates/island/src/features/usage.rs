@@ -10,8 +10,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use notchee_core::settings::Settings;
 use notchee_core::usage::{
-    Kept, Refresh, Tool, Usage, alerts, claude_token, grok_token, kept_text, parse_antigravity, parse_claude,
-    parse_claude_desktop, parse_codex, parse_grok, parse_kept, wanted,
+    Kept, Refresh, Tool, Usage, alerts, claude_org, claude_token, grok_token, kept_text, parse_antigravity,
+    parse_claude, parse_claude_desktop, parse_codex, parse_grok, parse_kept, wanted,
 };
 use notchee_win::usage as source;
 use notchee_win::window::post;
@@ -113,7 +113,8 @@ fn spawn(hwnd: HWND, on: Vec<Tool>) {
     let _ = std::thread::Builder::new().name("usage".into()).spawn(move || run(raw, wake, rx, on));
 }
 
-fn watch(tool: Tool) -> Vec<HANDLE> {
+/// the change notifications for `tool`, each with whether it's for the desktop app's folder.
+fn watch(tool: Tool) -> Vec<(HANDLE, bool)> {
     let dirs: Vec<PathBuf> = match tool {
         Tool::Claude => source::claude_activity().into_iter().collect(),
         Tool::Codex => source::codex_activity().into_iter().collect(),
@@ -128,20 +129,21 @@ fn watch(tool: Tool) -> Vec<HANDLE> {
     deep.chain(flat.iter().map(|dir| (dir, false)))
         .filter_map(|(dir, below)| {
             // SAFETY: the path is a nul-terminated string that outlives the call.
-            unsafe { FindFirstChangeNotificationW(&HSTRING::from(dir.as_os_str()), below, filter) }.ok()
+            let h = unsafe { FindFirstChangeNotificationW(&HSTRING::from(dir.as_os_str()), below, filter) }.ok()?;
+            Some((h, !below))
         })
         .collect()
 }
 
 fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
     let mut armed: Vec<Tool> = Vec::new();
-    let mut watches: Vec<(Tool, HANDLE)> = Vec::new();
+    let mut watches: Vec<(Tool, HANDLE, bool)> = Vec::new();
     let mut refresh: HashMap<Tool, Refresh> = HashMap::new();
     let mut failed: HashMap<Tool, String> = HashMap::new();
     let mut kept: HashMap<Tool, Kept> = HashMap::new();
     loop {
         if on != armed {
-            watches.retain(|&(tool, h)| {
+            watches.retain(|&(tool, h, _)| {
                 let keep = on.contains(&tool);
                 if !keep {
                     // SAFETY: h is a change notification opened by `watch` and closed once, here.
@@ -157,7 +159,7 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
             let now = unix();
             let mut shown = false;
             for tool in added {
-                watches.extend(watch(tool).into_iter().map(|h| (tool, h)));
+                watches.extend(watch(tool).into_iter().map(|(h, desktop)| (tool, h, desktop)));
                 let mut r = Refresh::new(tool);
                 if let Some(k) = kept.get(&tool) {
                     r.resume(k, now);
@@ -223,8 +225,11 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
                 }
             },
             i if i <= watches.len() => {
-                let (tool, h) = watches[i - 1];
-                refresh.entry(tool).or_insert_with(|| Refresh::new(tool)).want();
+                let (tool, h, desktop) = watches[i - 1];
+                // the desktop app writes its folder all the time, which says nothing about the terminal's account.
+                if !desktop || !claude_signed_in() {
+                    refresh.entry(tool).or_insert_with(|| Refresh::new(tool)).want();
+                }
                 // SAFETY: h is an open change notification from `watch`.
                 let _ = unsafe { FindNextChangeNotification(h) };
             }
@@ -234,6 +239,12 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
             }
         }
     }
+}
+
+/// Claude Code's own sign-in is valid, so its account is the one that's read.
+fn claude_signed_in() -> bool {
+    let ms = unix() * 1000;
+    source::claude_credentials().is_some_and(|c| claude_token(&c, ms).is_some())
 }
 
 /// the reading, and the seconds to wait (`Some(None)` when unsaid) when the service turned the read away.
@@ -249,13 +260,15 @@ fn read(tool: Tool, failed: &mut HashMap<Tool, String>) -> (Option<Usage>, Optio
     let result = match tool {
         Tool::Claude => {
             let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-            match source::claude_credentials().and_then(|c| claude_token(&c, ms)) {
+            let credentials = source::claude_credentials().unwrap_or_default();
+            match claude_token(&credentials, ms) {
                 Some(token) => source::claude_usage(&token)
                     .map_err(&mut reason)
                     .and_then(|body| parse_claude(&body).ok_or_else(unparsed)),
-                // only the terminal leaves a sign-in; the desktop app notes what's spent instead.
+                // only the terminal leaves a sign-in; the desktop app notes what's spent instead, maybe on another
+                // account.
                 None => source::claude_desktop_history()
-                    .and_then(|text| parse_claude_desktop(&text, unix()))
+                    .and_then(|text| parse_claude_desktop(&text, claude_org(&credentials, ms).as_deref(), unix()))
                     .ok_or_else(|| "no valid sign-in and no recent note from the desktop app".to_owned()),
             }
         }

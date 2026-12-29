@@ -255,6 +255,14 @@ pub fn claude_token(credentials: &str, now_ms: u64) -> Option<String> {
     (expires > now_ms + 60_000).then(|| oauth.get("accessToken")?.as_str().map(str::to_owned)).flatten()
 }
 
+/// the organization Claude Code is signed in to, also while its token is out of date; none once the sign-in can't be
+/// renewed any more. The desktop app may be signed in to another one, whose usage isn't this one's.
+pub fn claude_org(credentials: &str, now_ms: u64) -> Option<String> {
+    let oauth = serde_json::from_str::<Value>(credentials).ok()?.get("claudeAiOauth")?.clone();
+    let over = oauth.get("refreshTokenExpiresAt").and_then(Value::as_u64).is_some_and(|t| t <= now_ms);
+    (!over).then(|| oauth.get("organizationUuid")?.as_str().map(str::to_owned)).flatten()
+}
+
 /// `{"five_hour": {"utilization": 17.0, "resets_at": "2026-10-28T12:49:59.8+03:00"}, "seven_day": {…}}`.
 pub fn parse_claude(body: &str) -> Option<Usage> {
     let v: Value = serde_json::from_str(body).ok()?;
@@ -269,12 +277,14 @@ pub fn parse_claude(body: &str) -> Option<Usage> {
     (v.get("five_hour").is_some() || weekly.is_some()).then_some(Usage { five_hour, weekly, ..Usage::default() })
 }
 
-/// the newest of the samples Claude's desktop app notes: `{"samples": [{"t": 1798539052342, "u": {"fh": 38, "sd": 54}},
-/// …]}`, `t` in unix milliseconds and the five-hour and weekly windows in percent spent. An unused five-hour window
-/// reads as not running, and a sample too old to count as none.
-pub fn parse_claude_desktop(text: &str, now: u64) -> Option<Usage> {
+/// the newest of the samples Claude's desktop app notes: `{"samples": [{"t": 1798539052342, "org": "…",
+/// "u": {"fh": 38, "sd": 54}}, …]}`, `t` in unix milliseconds and the five-hour and weekly windows in percent spent.
+/// Only `org`'s count when it's given. An unused five-hour window reads as not running, and a sample too old to count
+/// as none.
+pub fn parse_claude_desktop(text: &str, org: Option<&str>, now: u64) -> Option<Usage> {
     let v: Value = serde_json::from_str(text).ok()?;
-    let samples = v.get("samples")?.as_array()?.iter();
+    let ours = |s: &&Value| org.is_none_or(|o| s.get("org").and_then(Value::as_str) == Some(o));
+    let samples = v.get("samples")?.as_array()?.iter().filter(ours);
     let (ms, spent) = samples.filter_map(|s| Some((s.get("t")?.as_u64()?, s.get("u")?))).max_by_key(|(ms, _)| *ms)?;
     let window = |key: &str| Some(Window { used: spent.get(key)?.as_f64()? as f32, resets_at: None });
     let (five_hour, weekly) = (window("fh"), window("sd"));
@@ -755,7 +765,7 @@ mod tests {
         let at = |secs: u64, spent: &str| format!(r#"{{"t":{},"org":"o","u":{spent}}}"#, secs * 1000 + 342);
         let file = |samples: &[String]| format!(r#"{{"version":2,"samples":[{}]}}"#, samples.join(","));
         let text = file(&[at(NOW - 60, r#"{"fh":38,"sd":54,"xu":1}"#), at(NOW - 9_000, r#"{"fh":12,"sd":40}"#)]);
-        let u = parse_claude_desktop(&text, NOW).unwrap();
+        let u = parse_claude_desktop(&text, None, NOW).unwrap();
         assert_eq!((u.left(Span::FiveHour, NOW), u.left(Span::Weekly, NOW)), (Some(62), Some(46)));
         assert_eq!(u.shown(AiWindow::FiveHour, NOW), Some((Span::FiveHour, 62)));
         assert_eq!(u.shown(AiWindow::Weekly, NOW), Some((Span::Weekly, 46)));
@@ -766,15 +776,30 @@ mod tests {
         assert!(u.running(Span::FiveHour, end - 1) && !u.running(Span::FiveHour, end));
         assert_eq!((u.left(Span::FiveHour, end), u.left(Span::Weekly, end)), (None, None), "unknown, not unused");
         assert_eq!(u.shown(AiWindow::Weekly, end), None);
-        assert_eq!(parse_claude_desktop(&text, end), None, "too old to start from");
+        assert_eq!(parse_claude_desktop(&text, None, end), None, "too old to start from");
 
-        let idle = parse_claude_desktop(&file(&[at(NOW, r#"{"fh":0,"sd":30}"#)]), NOW).unwrap();
+        let idle = parse_claude_desktop(&file(&[at(NOW, r#"{"fh":0,"sd":30}"#)]), None, NOW).unwrap();
         assert_eq!((idle.five_hour, idle.left(Span::FiveHour, NOW)), (None, Some(100)));
-        let ahead = parse_claude_desktop(&file(&[at(NOW + 900, r#"{"fh":5}"#)]), NOW).unwrap();
+        let ahead = parse_claude_desktop(&file(&[at(NOW + 900, r#"{"fh":5}"#)]), None, NOW).unwrap();
         assert_eq!((ahead.seen_at, ahead.left(Span::Weekly, NOW)), (Some(NOW), None), "a clock set back");
         for odd in ["{}", r#"{"samples":[]}"#, r#"{"samples":[{"t":1}]}"#, &file(&[at(NOW, "{}")])] {
-            assert_eq!(parse_claude_desktop(odd, NOW), None);
+            assert_eq!(parse_claude_desktop(odd, None, NOW), None);
         }
+    }
+
+    #[test]
+    fn another_accounts_samples_never_stand_in_for_claude_codes() {
+        let creds = r#"{"claudeAiOauth":{"accessToken":"tok","expiresAt":1,"refreshTokenExpiresAt":9000,"organizationUuid":"work"}}"#;
+        assert_eq!(claude_token(creds, 5_000), None);
+        assert_eq!(claude_org(creds, 5_000).as_deref(), Some("work"), "out of date, but still signed in");
+        assert_eq!(claude_org(creds, 9_000), None, "a sign-in that is over doesn't hide the desktop app");
+        assert_eq!(claude_org(r#"{"mcpOAuth":{}}"#, 0), None, "signed out");
+
+        let at = |secs: u64, org: &str, fh: u8| format!(r#"{{"t":{},"org":"{org}","u":{{"fh":{fh}}}}}"#, secs * 1000);
+        let text = format!(r#"{{"samples":[{},{}]}}"#, at(NOW - 600, "work", 20), at(NOW - 60, "home", 70));
+        let left = |org: Option<&str>| parse_claude_desktop(&text, org, NOW)?.left(Span::FiveHour, NOW);
+        assert_eq!((left(Some("work")), left(Some("home")), left(None)), (Some(80), Some(30), Some(30)));
+        assert_eq!(left(Some("other")), None);
     }
 
     #[test]

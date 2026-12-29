@@ -186,7 +186,8 @@ The developer features above are the only ones that read other apps' data, and o
 
 - **Claude usage** reads Claude Code's sign-in token from `.credentials.json` in its folder and asks
   `api.anthropic.com` for your usage. Without a valid one, it reads the percentages the Claude desktop app notes in
-  `plan-usage-history.json`; the app's own sign-in is never read.
+  `plan-usage-history.json`, only for the same account while Claude Code is signed in; the app's own sign-in is never
+  read.
 - **Codex usage** asks your installed Codex CLI (`codex app-server`) on this computer, also when you leave the ChatGPT
   app's window.
 - **Antigravity usage** reads the running Antigravity server's local token and asks it on `127.0.0.1`.

@@ -285,7 +285,8 @@ proptest! {
         let _ = agent::title(&text);
         let _ = agent::set_hooks(Some(&text), Some(EXE));
         let _ = usage::parse_claude(&text);
-        let _ = usage::parse_claude_desktop(&text, now);
+        let _ = usage::parse_claude_desktop(&text, Some(&text), now);
+        let _ = usage::claude_org(&text, now);
         let _ = usage::parse_codex(&text, now);
         let _ = usage::parse_antigravity(&text);
         let _ = usage::parse_antigravity_hub(&text);
