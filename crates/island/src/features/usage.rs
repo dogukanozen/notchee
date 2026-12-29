@@ -1,16 +1,17 @@
 //! Claude's, Codex's, Antigravity's and Grok Build's usage windows: read when a tool is used, when a window starts
 //! over and when the Usage page opens, never on a beat, and only while the user asked for it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use notchee_core::settings::Settings;
 use notchee_core::usage::{
-    Kept, Refresh, Tool, Usage, alerts, claude_token, grok_token, kept_text, parse_antigravity, parse_claude,
-    parse_codex, parse_grok, parse_kept, wanted,
+    Kept, Refresh, Tool, Usage, alerts, claude_org, claude_token, grok_token, kept_text, parse_antigravity,
+    parse_claude, parse_claude_desktop, parse_codex, parse_grok, parse_kept, wanted,
 };
 use notchee_win::usage as source;
 use notchee_win::window::post;
@@ -35,6 +36,8 @@ enum Ask {
     Read,
     /// Claude Code finished a turn.
     TurnEnded(Tool),
+    /// the user left the tool's desktop app, which doesn't show in its folder when it's used.
+    Left(Tool),
     /// the screen came back on: what fell due while timeouts stood still in standby is read now.
     Woke,
 }
@@ -44,6 +47,8 @@ thread_local! {
     static LAST: RefCell<HashMap<Tool, Usage>> = RefCell::new(HashMap::new());
     /// tools showing a reading kept from the last launch; their first fresh one is still the baseline.
     static KEPT: RefCell<HashSet<Tool>> = RefCell::new(HashSet::new());
+    /// the tool whose desktop app is in front.
+    static FRONT: Cell<Option<Tool>> = const { Cell::new(None) };
 }
 
 fn unix() -> u64 {
@@ -63,6 +68,19 @@ pub fn page_opened() {
 /// `tool` finished a turn; while its usage is read at all, it's read again soon.
 pub fn turn_ended(tool: Tool) {
     send(Ask::TurnEnded(tool));
+}
+
+/// another window came to the front; leaving a tool's desktop app reads the tool again.
+pub fn foreground_changed() {
+    if !wanted(&crate::app::settings::current()).contains(&Tool::Codex) {
+        return;
+    }
+    let front = notchee_win::process::of_window(notchee_win::window::foreground())
+        .and_then(notchee_win::process::path)
+        .and_then(|exe| Tool::of_app(&exe));
+    if let Some(tool) = FRONT.replace(front).filter(|_| FRONT.get().is_none()) {
+        send(Ask::Left(tool));
+    }
 }
 
 /// the screen came back on, maybe after standby, where timeouts and timers don't count: a window that ended
@@ -95,8 +113,9 @@ fn spawn(hwnd: HWND, on: Vec<Tool>) {
     let _ = std::thread::Builder::new().name("usage".into()).spawn(move || run(raw, wake, rx, on));
 }
 
-fn watch(tool: Tool) -> Vec<HANDLE> {
-    let dirs = match tool {
+/// the change notifications for `tool`, each with whether it's for the desktop app's folder.
+fn watch(tool: Tool) -> Vec<(HANDLE, bool)> {
+    let dirs: Vec<PathBuf> = match tool {
         Tool::Claude => source::claude_activity().into_iter().collect(),
         Tool::Codex => source::codex_activity().into_iter().collect(),
         Tool::Antigravity => source::antigravity_activity().into_iter().collect(),
@@ -104,23 +123,27 @@ fn watch(tool: Tool) -> Vec<HANDLE> {
     };
     // the Codex app appends to its session file without moving the file's write time; only the size tells.
     let filter = FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_FILE_NAME;
-    dirs.iter()
-        .filter_map(|dir| {
+    // the desktop app's note sits next to its caches, which change all the time below.
+    let flat = if tool == Tool::Claude { source::claude_desktop_dirs() } else { Vec::new() };
+    let deep = dirs.iter().map(|dir| (dir, true));
+    deep.chain(flat.iter().map(|dir| (dir, false)))
+        .filter_map(|(dir, below)| {
             // SAFETY: the path is a nul-terminated string that outlives the call.
-            unsafe { FindFirstChangeNotificationW(&HSTRING::from(dir.as_os_str()), true, filter) }.ok()
+            let h = unsafe { FindFirstChangeNotificationW(&HSTRING::from(dir.as_os_str()), below, filter) }.ok()?;
+            Some((h, !below))
         })
         .collect()
 }
 
 fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
     let mut armed: Vec<Tool> = Vec::new();
-    let mut watches: Vec<(Tool, HANDLE)> = Vec::new();
+    let mut watches: Vec<(Tool, HANDLE, bool)> = Vec::new();
     let mut refresh: HashMap<Tool, Refresh> = HashMap::new();
     let mut failed: HashMap<Tool, String> = HashMap::new();
     let mut kept: HashMap<Tool, Kept> = HashMap::new();
     loop {
         if on != armed {
-            watches.retain(|&(tool, h)| {
+            watches.retain(|&(tool, h, _)| {
                 let keep = on.contains(&tool);
                 if !keep {
                     // SAFETY: h is a change notification opened by `watch` and closed once, here.
@@ -136,7 +159,7 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
             let now = unix();
             let mut shown = false;
             for tool in added {
-                watches.extend(watch(tool).into_iter().map(|h| (tool, h)));
+                watches.extend(watch(tool).into_iter().map(|(h, desktop)| (tool, h, desktop)));
                 let mut r = Refresh::new(tool);
                 if let Some(k) = kept.get(&tool) {
                     r.resume(k, now);
@@ -156,14 +179,16 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
         let now = unix();
         if let Some((&tool, r)) = refresh.iter_mut().find(|(_, r)| r.due().is_some_and(|d| d <= now)) {
             let (usage, limited) = read(tool, &mut failed);
+            let k = kept.entry(tool).or_default();
+            let usage = usage.filter(|u| k.takes(u));
             r.read(now, usage.as_ref());
             if let Some(retry_after) = limited {
                 r.hold(now, retry_after);
             }
-            let k = kept.entry(tool).or_default();
             k.read = now;
             k.held = r.held();
             if let Some(u) = usage {
+                k.seen = u.seen_at.unwrap_or(now);
                 k.usage = Some(u.clone());
                 READY.lock().unwrap().push((tool, u, true));
                 post(HWND(hwnd as _), WM_APP_USAGE, 0);
@@ -189,14 +214,22 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
                             r.turn_ended();
                         }
                     }
+                    Ok(Ask::Left(tool)) => {
+                        if let Some(r) = refresh.get_mut(&tool) {
+                            r.want();
+                        }
+                    }
                     Ok(Ask::Woke) => {}
                     Err(mpsc::TryRecvError::Empty) => break,
                     Err(mpsc::TryRecvError::Disconnected) => return,
                 }
             },
             i if i <= watches.len() => {
-                let (tool, h) = watches[i - 1];
-                refresh.entry(tool).or_insert_with(|| Refresh::new(tool)).want();
+                let (tool, h, desktop) = watches[i - 1];
+                // the desktop app writes its folder all the time, which says nothing about the terminal's account.
+                if !desktop || !claude_signed_in() {
+                    refresh.entry(tool).or_insert_with(|| Refresh::new(tool)).want();
+                }
                 // SAFETY: h is an open change notification from `watch`.
                 let _ = unsafe { FindNextChangeNotification(h) };
             }
@@ -206,6 +239,12 @@ fn run(hwnd: isize, wake: isize, rx: Receiver<Ask>, mut on: Vec<Tool>) {
             }
         }
     }
+}
+
+/// Claude Code's own sign-in is valid, so its account is the one that's read.
+fn claude_signed_in() -> bool {
+    let ms = unix() * 1000;
+    source::claude_credentials().is_some_and(|c| claude_token(&c, ms).is_some())
 }
 
 /// the reading, and the seconds to wait (`Some(None)` when unsaid) when the service turned the read away.
@@ -221,11 +260,17 @@ fn read(tool: Tool, failed: &mut HashMap<Tool, String>) -> (Option<Usage>, Optio
     let result = match tool {
         Tool::Claude => {
             let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-            source::claude_credentials()
-                .and_then(|c| claude_token(&c, ms))
-                .ok_or_else(|| "no valid sign-in".to_owned())
-                .and_then(|token| source::claude_usage(&token).map_err(&mut reason))
-                .and_then(|body| parse_claude(&body).ok_or_else(unparsed))
+            let credentials = source::claude_credentials().unwrap_or_default();
+            match claude_token(&credentials, ms) {
+                Some(token) => source::claude_usage(&token)
+                    .map_err(&mut reason)
+                    .and_then(|body| parse_claude(&body).ok_or_else(unparsed)),
+                // only the terminal leaves a sign-in; the desktop app notes what's spent instead, maybe on another
+                // account.
+                None => source::claude_desktop_history()
+                    .and_then(|text| parse_claude_desktop(&text, claude_org(&credentials, ms).as_deref(), unix()))
+                    .ok_or_else(|| "no valid sign-in and no recent note from the desktop app".to_owned()),
+            }
         }
         Tool::Codex => source::codex_exe()
             .ok_or_else(|| "codex isn't installed".to_owned())

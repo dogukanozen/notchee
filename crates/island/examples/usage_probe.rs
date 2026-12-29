@@ -6,7 +6,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use notchee_core::settings::AiWindow;
 use notchee_core::usage::{
-    Tool, Usage, claude_token, grok_token, parse_antigravity, parse_claude, parse_codex, parse_grok,
+    Tool, Usage, claude_org, claude_token, grok_token, parse_antigravity, parse_claude, parse_claude_desktop,
+    parse_codex, parse_grok,
 };
 use notchee_win::usage;
 use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
@@ -84,9 +85,15 @@ fn read(tool: Tool) {
     let result = match tool {
         Tool::Claude => {
             let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
-            match usage::claude_credentials().and_then(|c| claude_token(&c, ms)) {
+            let credentials = usage::claude_credentials().unwrap_or_default();
+            match claude_token(&credentials, ms) {
                 Some(token) => usage::claude_usage(&token).map(|b| parse_claude(&b)).map_err(reason),
-                None => Err("no valid token".into()),
+                None => {
+                    println!("claude: no valid token, reading the desktop app's note");
+                    usage::claude_desktop_history()
+                        .map(|t| parse_claude_desktop(&t, claude_org(&credentials, ms).as_deref(), now()))
+                        .ok_or_else(|| "no note from the desktop app".into())
+                }
             }
         }
         Tool::Codex => match usage::codex_exe() {

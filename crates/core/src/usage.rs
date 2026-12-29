@@ -61,6 +61,13 @@ impl Tool {
         }
     }
 
+    /// the tool whose desktop app `exe` is, for an app that leaves no trace in the tool's folder when it's used: the
+    /// ChatGPT app spends Codex's windows without writing a session.
+    pub fn of_app(exe: &str) -> Option<Tool> {
+        let name = exe.rsplit(['\\', '/']).next()?;
+        name.eq_ignore_ascii_case("chatgpt.exe").then_some(Tool::Codex)
+    }
+
     /// the one place the tools' colours live; Codex's is measured from its app icon.
     pub fn color(self) -> Color {
         match self {
@@ -152,9 +159,21 @@ pub struct Usage {
     pub other: Windows,
     #[serde(default, skip_serializing_if = "Monthly::is_empty")]
     pub monthly: Monthly,
+    /// when it was taken, in unix seconds, for a source that doesn't say when its windows start over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_at: Option<u64>,
 }
 
 impl Usage {
+    /// how long a reading without reset times counts: a five-hour window running then is over by the end of it, and
+    /// the week may have moved on unseen.
+    pub const SEEN_FOR: u64 = 5 * 3600;
+
+    /// when a reading without reset times stops counting.
+    fn seen_until(&self) -> Option<u64> {
+        self.seen_at.map(|t| t.saturating_add(Self::SEEN_FOR))
+    }
+
     pub fn window(&self, span: Span) -> Option<Window> {
         match span {
             Span::FiveHour => self.five_hour,
@@ -170,6 +189,9 @@ impl Usage {
 
     /// a five-hour window that isn't running has nothing spent; an unknown longer one stays unknown.
     pub fn left(&self, span: Span, now: u64) -> Option<u8> {
+        if self.seen_until().is_some_and(|t| t <= now) {
+            return None;
+        }
         match (span, self.window(span)) {
             (_, Some(w)) if w.resets_at.is_some_and(|t| t <= now) => Some(100),
             (_, Some(w)) => Some(w.remaining()),
@@ -180,7 +202,7 @@ impl Usage {
 
     /// the window runs now; one that hasn't started or has run out reads as full.
     pub fn running(&self, span: Span, now: u64) -> bool {
-        self.window(span).and_then(|w| w.resets_at).is_some_and(|t| t > now)
+        self.window(span).and_then(|w| w.resets_at.or(self.seen_until())).is_some_and(|t| t > now)
     }
 
     /// a longer window counts as in use once some of it is spent.
@@ -214,9 +236,10 @@ impl Usage {
         .min_by_key(|(_, left)| *left)
     }
 
-    /// the next moment a window starts over, so a fresh read can follow it.
+    /// the next moment a window starts over or the reading stops counting, so a fresh read can follow it.
     pub fn next_reset(&self, now: u64) -> Option<u64> {
-        Span::ALL.into_iter().filter_map(|s| self.window(s)?.resets_at).filter(|&t| t > now).min()
+        let resets = Span::ALL.into_iter().filter_map(|s| self.window(s)?.resets_at);
+        resets.chain(self.seen_until()).filter(|&t| t > now).min()
     }
 }
 
@@ -232,6 +255,14 @@ pub fn claude_token(credentials: &str, now_ms: u64) -> Option<String> {
     (expires > now_ms + 60_000).then(|| oauth.get("accessToken")?.as_str().map(str::to_owned)).flatten()
 }
 
+/// the organization Claude Code is signed in to, also while its token is out of date; none once the sign-in can't be
+/// renewed any more. The desktop app may be signed in to another one, whose usage isn't this one's.
+pub fn claude_org(credentials: &str, now_ms: u64) -> Option<String> {
+    let oauth = serde_json::from_str::<Value>(credentials).ok()?.get("claudeAiOauth")?.clone();
+    let over = oauth.get("refreshTokenExpiresAt").and_then(Value::as_u64).is_some_and(|t| t <= now_ms);
+    (!over).then(|| oauth.get("organizationUuid")?.as_str().map(str::to_owned)).flatten()
+}
+
 /// `{"five_hour": {"utilization": 17.0, "resets_at": "2026-10-28T12:49:59.8+03:00"}, "seven_day": {…}}`.
 pub fn parse_claude(body: &str) -> Option<Usage> {
     let v: Value = serde_json::from_str(body).ok()?;
@@ -244,6 +275,25 @@ pub fn parse_claude(body: &str) -> Option<Usage> {
     let five_hour = window("five_hour").filter(|w| w.resets_at.is_some());
     let weekly = window("seven_day");
     (v.get("five_hour").is_some() || weekly.is_some()).then_some(Usage { five_hour, weekly, ..Usage::default() })
+}
+
+/// the newest of the samples Claude's desktop app notes: `{"samples": [{"t": 1798539052342, "org": "…",
+/// "u": {"fh": 38, "sd": 54}}, …]}`, `t` in unix milliseconds and the five-hour and weekly windows in percent spent.
+/// Only `org`'s count when it's given. An unused five-hour window reads as not running, and a sample too old to count
+/// as none.
+pub fn parse_claude_desktop(text: &str, org: Option<&str>, now: u64) -> Option<Usage> {
+    let v: Value = serde_json::from_str(text).ok()?;
+    let ours = |s: &&Value| org.is_none_or(|o| s.get("org").and_then(Value::as_str) == Some(o));
+    let samples = v.get("samples")?.as_array()?.iter().filter(ours);
+    let (ms, spent) = samples.filter_map(|s| Some((s.get("t")?.as_u64()?, s.get("u")?))).max_by_key(|(ms, _)| *ms)?;
+    let window = |key: &str| Some(Window { used: spent.get(key)?.as_f64()? as f32, resets_at: None });
+    let (five_hour, weekly) = (window("fh"), window("sd"));
+    if five_hour.is_none() && weekly.is_none() {
+        return None;
+    }
+    let five_hour = five_hour.filter(|w| w.used > 0.0);
+    let usage = Usage { five_hour, weekly, seen_at: Some((ms / 1000).min(now)), ..Usage::default() };
+    usage.seen_until().is_some_and(|t| t > now).then_some(usage)
 }
 
 /// the answer to `account/rateLimits/read`; an idle window comes back unused and ending a full window from now,
@@ -638,6 +688,16 @@ pub struct Kept {
     /// unix seconds of the last read, whether it worked or not.
     pub read: u64,
     pub held: Option<u64>,
+    /// unix seconds `usage` is from, so an older sample never replaces it.
+    #[serde(default)]
+    pub seen: u64,
+}
+
+impl Kept {
+    /// whether `usage` is at least as new as the reading kept here; one without a time of its own is from now.
+    pub fn takes(&self, usage: &Usage) -> bool {
+        usage.seen_at.is_none_or(|t| t >= self.seen)
+    }
 }
 
 pub fn parse_kept(text: &str) -> HashMap<Tool, Kept> {
@@ -698,6 +758,68 @@ mod tests {
         assert_eq!(parse_claude("{\"error\":1}"), None);
         assert_eq!(iso_seconds("1970-01-01T00:00:00Z"), Some(0));
         assert_eq!(iso_seconds("1970-01-01T01:00:00-01:00"), Some(7200));
+    }
+
+    #[test]
+    fn the_desktop_apps_newest_sample_counts_for_five_hours() {
+        let at = |secs: u64, spent: &str| format!(r#"{{"t":{},"org":"o","u":{spent}}}"#, secs * 1000 + 342);
+        let file = |samples: &[String]| format!(r#"{{"version":2,"samples":[{}]}}"#, samples.join(","));
+        let text = file(&[at(NOW - 60, r#"{"fh":38,"sd":54,"xu":1}"#), at(NOW - 9_000, r#"{"fh":12,"sd":40}"#)]);
+        let u = parse_claude_desktop(&text, None, NOW).unwrap();
+        assert_eq!((u.left(Span::FiveHour, NOW), u.left(Span::Weekly, NOW)), (Some(62), Some(46)));
+        assert_eq!(u.shown(AiWindow::FiveHour, NOW), Some((Span::FiveHour, 62)));
+        assert_eq!(u.shown(AiWindow::Weekly, NOW), Some((Span::Weekly, 46)));
+        assert_eq!(u.window(Span::FiveHour).unwrap().resets_at, None, "the app doesn't say when it starts over");
+
+        let end = NOW - 60 + Usage::SEEN_FOR;
+        assert_eq!(u.next_reset(NOW), Some(end));
+        assert!(u.running(Span::FiveHour, end - 1) && !u.running(Span::FiveHour, end));
+        assert_eq!((u.left(Span::FiveHour, end), u.left(Span::Weekly, end)), (None, None), "unknown, not unused");
+        assert_eq!(u.shown(AiWindow::Weekly, end), None);
+        assert_eq!(parse_claude_desktop(&text, None, end), None, "too old to start from");
+
+        let idle = parse_claude_desktop(&file(&[at(NOW, r#"{"fh":0,"sd":30}"#)]), None, NOW).unwrap();
+        assert_eq!((idle.five_hour, idle.left(Span::FiveHour, NOW)), (None, Some(100)));
+        let ahead = parse_claude_desktop(&file(&[at(NOW + 900, r#"{"fh":5}"#)]), None, NOW).unwrap();
+        assert_eq!((ahead.seen_at, ahead.left(Span::Weekly, NOW)), (Some(NOW), None), "a clock set back");
+        for odd in ["{}", r#"{"samples":[]}"#, r#"{"samples":[{"t":1}]}"#, &file(&[at(NOW, "{}")])] {
+            assert_eq!(parse_claude_desktop(odd, None, NOW), None);
+        }
+    }
+
+    #[test]
+    fn another_accounts_samples_never_stand_in_for_claude_codes() {
+        let creds = r#"{"claudeAiOauth":{"accessToken":"tok","expiresAt":1,"refreshTokenExpiresAt":9000,"organizationUuid":"work"}}"#;
+        assert_eq!(claude_token(creds, 5_000), None);
+        assert_eq!(claude_org(creds, 5_000).as_deref(), Some("work"), "out of date, but still signed in");
+        assert_eq!(claude_org(creds, 9_000), None, "a sign-in that is over doesn't hide the desktop app");
+        assert_eq!(claude_org(r#"{"mcpOAuth":{}}"#, 0), None, "signed out");
+
+        let at = |secs: u64, org: &str, fh: u8| format!(r#"{{"t":{},"org":"{org}","u":{{"fh":{fh}}}}}"#, secs * 1000);
+        let text = format!(r#"{{"samples":[{},{}]}}"#, at(NOW - 600, "work", 20), at(NOW - 60, "home", 70));
+        let left = |org: Option<&str>| parse_claude_desktop(&text, org, NOW)?.left(Span::FiveHour, NOW);
+        assert_eq!((left(Some("work")), left(Some("home")), left(None)), (Some(80), Some(30), Some(30)));
+        assert_eq!(left(Some("other")), None);
+    }
+
+    #[test]
+    fn a_sample_older_than_the_last_reading_is_left_alone() {
+        let kept = Kept { usage: Some(usage(Some((81.0, NOW + 600)), None)), read: NOW, held: None, seen: NOW };
+        let sample = |seen: u64| Usage { seen_at: Some(seen), ..Usage::default() };
+        assert!(!kept.takes(&sample(NOW - 600)), "less spent then, which would read as renewed");
+        assert!(kept.takes(&sample(NOW)) && kept.takes(&usage(None, None)));
+        let earlier = parse_kept(r#"{"claude":{"usage":null,"read":1793163953,"held":null}}"#);
+        assert!(earlier[&Tool::Claude].takes(&sample(1)), "a file from before samples were read");
+    }
+
+    #[test]
+    fn only_the_chatgpt_app_stands_for_a_tool() {
+        let store = r"C:\Program Files\WindowsApps\OpenAI.Codex_26.1218.14179.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe";
+        assert_eq!(Tool::of_app(store), Some(Tool::Codex));
+        assert_eq!(Tool::of_app("chatgpt.exe"), Some(Tool::Codex));
+        for other in ["", r"C:\ChatGPT.exe\notes.exe", r"C:\app\Claude.exe", r"C:\app\MyChatGPT.exe"] {
+            assert_eq!(Tool::of_app(other), None, "{other}");
+        }
     }
 
     #[test]
@@ -1082,9 +1204,14 @@ mod tests {
         let kept = HashMap::from([
             (
                 Tool::Claude,
-                Kept { usage: Some(usage(Some((40.0, NOW + 600)), None)), read: NOW, held: Some(NOW + 1884) },
+                Kept {
+                    usage: Some(usage(Some((40.0, NOW + 600)), None)),
+                    read: NOW,
+                    held: Some(NOW + 1884),
+                    seen: NOW,
+                },
             ),
-            (Tool::Codex, Kept { usage: None, read: NOW - 30, held: None }),
+            (Tool::Codex, Kept { usage: None, read: NOW - 30, held: None, seen: 0 }),
         ]);
         let text = kept_text(&kept);
         assert!(text.contains("\"claude\"") && text.contains("\"codex\""));

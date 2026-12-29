@@ -119,7 +119,8 @@ impl Painter {
                             reset_text(at, now)
                         }
                     }
-                    _ if left.is_some() => t!("usage.idle"),
+                    // one that runs without saying when it starts over isn't idle.
+                    _ if left.is_some() && !usage.running(span, now) => t!("usage.idle"),
                     _ => "—".into(),
                 };
                 // one line sits where a two-line value starts.
