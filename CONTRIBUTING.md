@@ -22,18 +22,9 @@ work for you.
 
 ## Use of AI
 
-AI tools are welcome here, and parts of Notchee were written with them. The rules are about responsibility, not
-the tool:
-
-- **Disclose it.** Say in the pull request which tool you used and for what.
-- **Understand it.** You must be able to explain every line you submit and how it interacts with the rest of the
-  island without asking the AI. If you can't, the change is not ready.
-- **Write to people yourself.** Issues, pull request descriptions and replies to reviewers are written by you.
-  Using AI to translate or polish your own words is fine; pasting its answers is not.
-- **No autonomous agents.** Pull requests and issues opened by an agent without a human driving it will be
-  closed.
-- **Verify on the desktop.** A green build does not prove that something looks or feels right. Run it and say
-  what you tried.
+AI tools are welcome for everything here: code, tests, issues, pull request descriptions and replies. `Co-Authored-By`
+lines are fine too. There is nothing to disclose or tick; a change is reviewed the same way whoever or whatever
+wrote it.
 
 Coding agents should read [AGENTS.md](AGENTS.md); it points them at the rules in this repository.
 
@@ -63,7 +54,8 @@ cargo build -p notchee -p notchee-settings
 
 ## Checks
 
-CI (`.github/workflows/ci.yml`) runs these checks, and a pull request must pass all of them:
+CI (`.github/workflows/ci.yml`) runs these checks, and a pull request must pass all of them. They start on their own
+when you open it; only for accounts new to GitHub does a maintainer start them:
 
 ```powershell
 cargo fmt --all --check

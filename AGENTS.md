@@ -86,7 +86,7 @@ HTML/CSS/JS in `ui/`. UI text lives in `locales/<tag>/<area>.json`.
 
 ## Issues and pull requests
 
-- Do not open issues or pull requests on your own. The human you work with opens them and writes the description.
+- Open an issue or a pull request only when the human you work with asks for it. You may write its text.
 - Work toward a pull request only for an existing issue, and for a feature only once it is labeled `accepted`. The
   pull request links it with `Closes #<number>`; a check fails without it.
 - Commit messages follow the history: `feat: …`, `fix: …`, `chore: …`, imperative, lowercase, one line.

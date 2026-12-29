@@ -14,9 +14,4 @@ For visible changes, attach a screenshot or a short recording. For drawing, anim
 include before and after numbers.
 -->
 
-## AI use
-
-<!-- Which AI tools you used and for what, or "none". See "Use of AI" in CONTRIBUTING.md. -->
-
-- [ ] I understand every line of this change and can explain it without the AI.
 - [ ] `cargo fmt`, `cargo clippy -D warnings`, `cargo test`, the settings UI tests, and Prettier pass.
