@@ -17,7 +17,7 @@ screen, out of the way until your mouse goes there.
 
 <sub>Want the newest changes? Try a <a href="#install">Nightly build</a>.</sub>
 
-<img src="docs/images/media.png" width="100%" alt="The open island under the top edge of the screen, showing the song that is playing with its progress, playback controls, a volume slider and three app shortcuts">
+https://github.com/user-attachments/assets/a29566f0-ebde-4803-913b-82949b49f33a
 
 </div>
 
