@@ -1,7 +1,7 @@
 //! what a running process is: its exe path, command line, the name its file gives itself and the ports it listens on.
 
 use windows::Wdk::System::Threading::{NtQueryInformationProcess, ProcessCommandLineInformation};
-use windows::Win32::Foundation::{CloseHandle, UNICODE_STRING};
+use windows::Win32::Foundation::{CloseHandle, HWND, UNICODE_STRING};
 use windows::Win32::NetworkManagement::IpHelper::{
     GetExtendedTcpTable, MIB_TCPROW_OWNER_PID, MIB_TCPTABLE_OWNER_PID, TCP_TABLE_OWNER_PID_LISTENER,
 };
@@ -10,9 +10,18 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::Threading::*;
+use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
 use windows::core::*;
 
 const AF_INET: u32 = 2;
+
+/// the process a window belongs to; none for a null or stale handle.
+pub fn of_window(hwnd: HWND) -> Option<u32> {
+    let mut pid = 0;
+    // SAFETY: pid is a local the call fills, and a handle that is gone leaves it 0.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    (pid != 0).then_some(pid)
+}
 
 pub fn path(pid: u32) -> Option<String> {
     // SAFETY: buf and len describe the same buffer and the process handle is closed before returning.

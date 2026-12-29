@@ -151,6 +151,7 @@ impl crate::app::feature::Feature for Fullscreen {
             }
             crate::app::shell::update_fullscreen(hwnd);
             crate::app::topmost::check(hwnd);
+            crate::features::usage::foreground_changed();
             Some(windows::Win32::Foundation::LRESULT(0))
         });
     }

@@ -17,6 +17,10 @@ use windows::core::{HSTRING, PCWSTR, w};
 const CLAUDE_HOST: &str = "api.anthropic.com";
 const CLAUDE_PATH: &str = "/api/oauth/usage";
 const CLAUDE_BETA: &str = "oauth-2025-04-20";
+/// the desktop app's package; it names the app's data folder too.
+const CLAUDE_PACKAGE: &str = "Claude_pzs8sxrjxfjjc";
+/// what the desktop app notes about the plan it's signed in to: percentages and times, no token.
+const CLAUDE_HISTORY: &str = "plan-usage-history.json";
 const CODEX_REQUESTS: [&str; 3] = [
     r#"{"method":"initialize","id":0,"params":{"clientInfo":{"name":"notchee","title":"Notchee","version":"0.1.0"}}}"#,
     r#"{"method":"initialized"}"#,
@@ -76,6 +80,23 @@ pub fn save_kept(text: &str) {
 /// Claude Code writes its sessions here while it's in use, from the terminal or the desktop app.
 pub fn claude_activity() -> Option<PathBuf> {
     claude_dir().map(|d| d.join("projects"))
+}
+
+/// where Claude's desktop app keeps its data: its own folder, or the ones it used before, with and without a package.
+pub fn claude_desktop_dirs() -> Vec<PathBuf> {
+    let folder = |variable: &str| std::env::var_os(variable).filter(|d| !d.is_empty()).map(PathBuf::from);
+    let local = folder("LOCALAPPDATA").into_iter().flat_map(|d| {
+        let packaged = d.join("Packages").join(CLAUDE_PACKAGE).join("LocalCache").join("Roaming").join("Claude");
+        [d.join("Claude-Data").join(CLAUDE_PACKAGE), packaged]
+    });
+    local.chain(folder("APPDATA").map(|d| d.join("Claude"))).filter(|d| d.is_dir()).collect()
+}
+
+/// the desktop app's newest note of what's spent; its sign-in stays its own.
+pub fn claude_desktop_history() -> Option<String> {
+    let files = claude_desktop_dirs().into_iter().map(|d| d.join(CLAUDE_HISTORY));
+    let newest = files.filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f))).max_by_key(|(at, _)| *at)?.1;
+    std::fs::read_to_string(newest).ok()
 }
 
 /// Codex writes its sessions here while it's in use, from the terminal or the desktop app.

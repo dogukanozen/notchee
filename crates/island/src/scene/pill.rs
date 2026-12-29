@@ -6,7 +6,7 @@ use notchee_core::capture::Dot;
 use notchee_core::content::{Anchor, PERCENT_GAP, PERCENT_WIDTH, PILL_COVER_RADIUS, Part, PillPlan, RING_STROKE};
 use notchee_core::settings::PillSettings;
 use notchee_core::tools::TimerRing;
-use notchee_core::usage::{Span, Tool};
+use notchee_core::usage::Tool;
 
 use super::ring::Arc;
 use super::*;
@@ -323,8 +323,7 @@ impl Scene {
                 self.pill.rings[i].drawn = value;
                 self.redraw_percent(i);
             }
-            let running = Span::ALL.map(|s| usage.as_ref().and_then(|u| u.window(s)?.resets_at));
-            if let Some(end) = running.into_iter().flatten().filter(|&t| t > at).min() {
+            if let Some(end) = usage.as_ref().and_then(|u| u.next_reset(at)) {
                 ends = Some(ends.map_or(end, |e| e.min(end)));
             }
         }
