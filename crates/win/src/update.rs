@@ -18,7 +18,9 @@ use windows::Win32::Security::Cryptography::{
     BCryptCloseAlgorithmProvider, BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash, BCryptHashData,
     BCryptOpenAlgorithmProvider,
 };
-use windows::Win32::System::Threading::{CreateMutexW, INFINITE, ReleaseMutex, WaitForSingleObject};
+use windows::Win32::System::Threading::{
+    CreateMutexW, INFINITE, OpenMutexW, ReleaseMutex, SYNCHRONIZATION_SYNCHRONIZE, WaitForSingleObject,
+};
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::usage::{Reply, Request, send};
@@ -26,6 +28,11 @@ use crate::usage::{Reply, Request, send};
 const HOST: &str = "api.github.com";
 const HEADERS: &str = "Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n";
 const READY_FILE: &str = "ready.json";
+/// the tag of the last release installed without asking.
+const TRIED_FILE: &str = "tried";
+/// next to the exe only when the installer put it there.
+const UNINSTALLER: &str = "unins000.exe";
+const SETTINGS_OPEN: PCWSTR = w!("Local\\NotcheeSettingsOpen");
 const MAX_REDIRECTS: usize = 5;
 const MAX_CHECKSUMS_BYTES: u64 = 256 * 1024;
 const MAX_INSTALLER_BYTES: u64 = 100 * 1024 * 1024;
@@ -158,13 +165,13 @@ fn load_ready_in(
 }
 
 /// serializes staging across the island and the settings app so a channel switch never downloads the same installer twice.
-struct StageLock(Option<HANDLE>);
+struct NamedLock(Option<HANDLE>);
 
-impl StageLock {
-    fn acquire() -> Self {
+impl NamedLock {
+    fn acquire(name: PCWSTR) -> Self {
         // SAFETY: creating a named session-local mutex and waiting on a valid handle until owned.
         unsafe {
-            let Ok(handle) = CreateMutexW(None, false, w!("Local\\NotcheeUpdateStage")) else {
+            let Ok(handle) = CreateMutexW(None, false, name) else {
                 return Self(None);
             };
             let wait = WaitForSingleObject(handle, INFINITE);
@@ -177,10 +184,10 @@ impl StageLock {
     }
 }
 
-impl Drop for StageLock {
+impl Drop for NamedLock {
     fn drop(&mut self) {
         if let Some(handle) = self.0 {
-            // SAFETY: this thread acquired `handle` in `StageLock::acquire` and releases and closes it once here.
+            // SAFETY: this thread acquired `handle` in `NamedLock::acquire` and releases and closes it once here.
             unsafe {
                 let _ = ReleaseMutex(handle);
                 let _ = CloseHandle(handle);
@@ -201,7 +208,7 @@ pub fn stage(
     let dir = updates_dir().ok_or_else(|| "no settings folder".to_owned())?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("updates folder: {e}"))?;
 
-    let _lock = StageLock::acquire();
+    let _lock = NamedLock::acquire(w!("Local\\NotcheeUpdateStage"));
 
     if let Some(existing) =
         load_ready_in(&dir, Some(channel), Channel::current(), env!("CARGO_PKG_VERSION"), Channel::built())
@@ -269,6 +276,52 @@ pub fn stage(
 
 /// verifies the staged installer's SHA-256 right before launching it silently.
 pub fn apply(staged: &Staged) -> Result<(), String> {
+    launch(&verified(staged)?)
+}
+
+/// the staged installer that may replace this build without asking. Only an installed copy counts: a build run from
+/// `target` would otherwise install the release over the user's own.
+pub fn unattended(channel: Channel, current_version: &str) -> Option<Staged> {
+    if crate::package::packaged() || !installed() || settings_open() {
+        return None;
+    }
+    load_ready(Some(channel), current_version).filter(|s| s.unattended(tried().as_deref()))
+}
+
+fn tried() -> Option<String> {
+    std::fs::read_to_string(updates_dir()?.join(TRIED_FILE)).ok().map(|t| t.trim().to_owned())
+}
+
+/// like `apply`, but notes the release first; without the note a failing install could repeat forever. False when
+/// another copy of the island took this release meanwhile.
+pub fn apply_unattended(staged: &Staged) -> Result<bool, String> {
+    let _lock = NamedLock::acquire(w!("Local\\NotcheeUpdateInstall"));
+    if !staged.unattended(tried().as_deref()) {
+        return Ok(false);
+    }
+    let exe = verified(staged)?;
+    std::fs::write(exe.with_file_name(TRIED_FILE), &staged.tag).map_err(|e| format!("note the attempt: {e}"))?;
+    launch(&exe).map(|()| true)
+}
+
+fn installed() -> bool {
+    std::env::current_exe().is_ok_and(|exe| exe.with_file_name(UNINSTALLER).is_file())
+}
+
+/// called by the settings app; the installer closes its window, so nothing installs by itself while it is open.
+pub fn mark_settings_open() {
+    // SAFETY: the name is a static string; the handle is left open so the mutex lives as long as the process.
+    if let Err(e) = unsafe { CreateMutexW(None, false, SETTINGS_OPEN) } {
+        crate::report!("[Update] can't mark the settings window as open: {e}");
+    }
+}
+
+fn settings_open() -> bool {
+    // SAFETY: the name is a static string and the handle is closed right after it opens.
+    unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, SETTINGS_OPEN).map(|h| CloseHandle(h)).is_ok() }
+}
+
+fn verified(staged: &Staged) -> Result<PathBuf, String> {
     if !single_segment(&staged.installer) {
         clear_staged();
         return Err("invalid installer name".into());
@@ -289,9 +342,13 @@ pub fn apply(staged: &Staged) -> Result<(), String> {
         let _ = std::fs::remove_file(&exe);
         return Err("staged installer checksum mismatch".into());
     }
-    Command::new(&exe)
+    Ok(exe)
+}
+
+fn launch(exe: &Path) -> Result<(), String> {
+    Command::new(exe)
         .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/LAUNCH=1"])
-        .current_dir(&dir)
+        .current_dir(exe.parent().unwrap_or(Path::new(".")))
         .spawn()
         .map_err(|e| format!("launch installer: {e}"))?;
     Ok(())

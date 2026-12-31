@@ -24,7 +24,7 @@
   "about.updates.local": "Unavailable for local builds.",
   "about.updates.failed": "Update check failed.",
   "about.updates.open": "View release",
-  "about.updates.notify": "Automatically check for updates",
+  "about.updates.notify": "Update automatically",
   "about.update_channel": "Update channel",
   "about.update_channel.stable": "Stable",
   "about.update_channel.nightly": "Nightly"

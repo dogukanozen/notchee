@@ -106,7 +106,8 @@ Three folders; `main.rs` only declares them.
 ## How things flow
 
 **Startup.** `app::run` creates the window and the scene, then calls `start` on every feature in `features::ALL`.
-A feature registers its own window messages and timers with `app::router` and starts its listener thread.
+A feature registers its own window messages and timers with `app::router` and starts its listener thread. Before
+`app::run`, an installed GitHub build that already downloaded an update hands over to its installer and exits.
 
 **Events.** Data sources listen on their own threads. They post to the window thread only when a shown value
 changes, using a message number derived from the feature's name (`app::ids::message("name")`). The router hands

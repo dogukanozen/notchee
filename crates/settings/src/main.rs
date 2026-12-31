@@ -378,6 +378,8 @@ fn main() {
         hotkey::run_child();
         return;
     }
+    // before the window, whose web view can take seconds to start.
+    notchee_win::update::mark_settings_open();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main") {

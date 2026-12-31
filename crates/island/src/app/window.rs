@@ -15,24 +15,37 @@ use crate::app::settings;
 use crate::features::tray;
 
 const WM_MOUSELEAVE: u32 = 0x02A3;
+const CLASS: PCWSTR = w!("NotcheeIsland");
+
+/// whether another copy of the island runs in this session; `own` is this copy's window, once it has one.
+pub fn other_island(own: Option<HWND>) -> bool {
+    let mut last = None;
+    // SAFETY: the class name is a static string and a window that closed meanwhile only ends the search.
+    while let Ok(found) = unsafe { FindWindowExW(None, last, CLASS, None) } {
+        if Some(found) != own {
+            return true;
+        }
+        last = Some(found);
+    }
+    false
+}
 
 pub fn create() -> Result<HWND> {
     // SAFETY: the class and its window procedure are registered once and live for the process.
     unsafe {
         let instance = GetModuleHandleW(None)?;
-        let class = w!("NotcheeIsland");
         let wc = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(wndproc),
             hInstance: instance.into(),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
-            lpszClassName: class,
+            lpszClassName: CLASS,
             ..Default::default()
         };
         RegisterClassExW(&wc);
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
-            class,
+            CLASS,
             w!("Notchee"),
             WS_POPUP,
             0,

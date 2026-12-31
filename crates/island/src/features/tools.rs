@@ -65,6 +65,13 @@ pub fn state() -> State {
 pub fn alert_visible() -> bool {
     state().alert.is_some()
 }
+/// true while a restart would lose a countdown, its alert or files on the shelf; none of them are kept on disk.
+pub fn in_use() -> bool {
+    STATE.with(|s| {
+        let s = s.borrow();
+        s.timer.running() || s.timer.paused() || s.alert.is_some() || !s.shelf.items().is_empty()
+    })
+}
 pub fn shows(page: Page) -> bool {
     STATE.with(|s| s.borrow().pages.shows(page))
 }
@@ -423,6 +430,22 @@ mod tests {
         assert_eq!(state().shelf.items().len(), 2, "no drop without a drag");
         assert!(remove_file("a"));
         assert_eq!(state().shelf.items().len(), 1);
+    }
+    #[test]
+    fn files_on_the_shelf_and_a_started_countdown_are_in_use() {
+        assert!(!in_use());
+        begin_drop();
+        end_drop(Some(vec!["a".into()]));
+        assert!(in_use());
+        assert!(remove_file("a"));
+        assert!(!in_use());
+        let now = Instant::now();
+        STATE.with(|s| s.borrow_mut().timer.toggle(now));
+        assert!(in_use(), "running");
+        STATE.with(|s| s.borrow_mut().timer.toggle(now + Duration::from_secs(5)));
+        assert!(in_use(), "paused");
+        STATE.with(|s| s.borrow_mut().timer.reset());
+        assert!(!in_use());
     }
     #[test]
     fn hiding_a_page_stops_its_work_and_leaves_it() {

@@ -70,9 +70,10 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Files]
-Source: "{#Source}\notchee.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Source}\notchee-settings.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Source}\notchee-settings.exe"; DestDir: "{app}"; Flags: ignoreversion
+; last, because its version decides whether the update is offered again after an install that broke off.
+Source: "{#Source}\notchee.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\notchee.exe"
@@ -93,7 +94,31 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""G
 Filename: "{app}\notchee.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveClaudeHooks"
 
 [Code]
+var
+  Installed: Boolean;
+  Island: String;
+
 function LaunchAfterSilent: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:LAUNCH|0}') = '1');
+end;
+
+procedure InitializeWizard;
+begin
+  Island := AddBackslash(WizardDirValue) + 'notchee.exe';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    Installed := True;
+end;
+
+{ [Run] is skipped when an update fails, and the island has already closed itself for it. }
+procedure DeinitializeSetup;
+var
+  ResultCode: Integer;
+begin
+  if LaunchAfterSilent and not Installed and FileExists(Island) and (FindWindowByClassName('NotcheeIsland') = 0) then
+    Exec(Island, '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;

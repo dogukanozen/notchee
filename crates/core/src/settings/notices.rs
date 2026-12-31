@@ -19,7 +19,7 @@ pub struct NoticeSettings {
     pub ai_usage_step: u8,
     /// on, the island adds its hooks to Claude Code's settings; off takes them out.
     pub claude_code: bool,
-    /// on, a build from GitHub asks GitHub once a day for a newer one; Store builds never ask.
+    /// on, a build from GitHub asks GitHub every six hours for a newer one and installs it; Store builds never ask.
     pub updates: bool,
     /// where updates come from; defaults to the channel this build belongs to.
     pub update_channel: Channel,
@@ -131,8 +131,8 @@ ai_usage_step = 10
 # When Claude Code finishes a turn or waits on you (a question or a permission prompt). On adds Notchee's hooks
 # to Claude Code's settings.json; off takes them out:
 claude_code = false
-# When a newer Notchee is on GitHub; asks GitHub once a day. Builds from the Microsoft Store update through the
-# Store and never ask:
+# When a newer Notchee is on GitHub; asks GitHub at most every six hours, downloads it and installs it the next
+# time Notchee starts or the screen locks. Builds from the Microsoft Store update through the Store and never ask:
 updates = true
 # Which builds those are: \"stable\" releases, or \"nightly\", built from the newest code every night (may break):
 update_channel = \"stable\"
@@ -170,8 +170,8 @@ ai_usage_step = 10
 # When Claude Code finishes a turn or waits on you (a question or a permission prompt). On adds Notchee's hooks
 # to Claude Code's settings.json; off takes them out:
 claude_code = false
-# When a newer Notchee is on GitHub; asks GitHub once a day. Builds from the Microsoft Store update through the
-# Store and never ask:
+# When a newer Notchee is on GitHub; asks GitHub at most every six hours, downloads it and installs it the next
+# time Notchee starts or the screen locks. Builds from the Microsoft Store update through the Store and never ask:
 updates = true
 # Which builds those are: \"stable\" releases, or \"nightly\", built from the newest code every night (may break):
 update_channel = \"nightly\"

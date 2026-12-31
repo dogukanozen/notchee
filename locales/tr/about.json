@@ -24,7 +24,7 @@
   "about.updates.local": "Yerel derlemelerde kullanılamaz.",
   "about.updates.failed": "Güncellemeler kontrol edilemedi.",
   "about.updates.open": "Sürümü görüntüle",
-  "about.updates.notify": "Güncellemeleri otomatik kontrol et",
+  "about.updates.notify": "Otomatik güncelle",
   "about.update_channel": "Güncelleme kanalı",
   "about.update_channel.stable": "Stable",
   "about.update_channel.nightly": "Nightly"

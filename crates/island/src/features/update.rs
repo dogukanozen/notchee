@@ -1,7 +1,8 @@
-//! builds from GitHub ask GitHub for a newer release on launch and on waking, at most once a day, on the channel the
-//! user picked. When an installer asset matches this machine, it is downloaded and SHA-256 verified in the
-//! background so the tray menu can restart and apply it silently; otherwise the menu opens the release page. Store
-//! builds never ask, the Store updates them.
+//! builds from GitHub ask GitHub for a newer release on launch, waking and unlocking, at most every six hours, on the
+//! channel the user picked. When an installer asset matches this machine, it is downloaded and SHA-256 verified in the
+//! background, then installed silently on the next launch or when the screen locks, whichever comes first; the tray
+//! menu installs it sooner. Without a matching installer the menu opens the release page. Store builds never ask, the
+//! Store updates them.
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -16,7 +17,10 @@ use notchee_core::update::{self, Release, Staged};
 use notchee_win::update::Check;
 use notchee_win::window::post;
 use windows::Win32::Foundation::{HWND, LRESULT};
-use windows::Win32::UI::WindowsAndMessaging::{PBT_APMRESUMEAUTOMATIC, PostQuitMessage, WM_POWERBROADCAST};
+use windows::Win32::UI::WindowsAndMessaging::{
+    PBT_APMRESUMEAUTOMATIC, PostQuitMessage, WM_POWERBROADCAST, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK,
+    WTS_SESSION_UNLOCK,
+};
 
 const WM_APP_UPDATE: u32 = crate::app::ids::message("update");
 const FOUND_NONE: usize = 0;
@@ -90,17 +94,58 @@ pub fn act() {
                 unsafe { PostQuitMessage(0) };
             }
             Err(e) => {
-                notchee_win::report!("[Update] install failed: {e}");
-                notchee_win::update::clear_staged();
                 let url = staged.url.clone();
-                *FOUND.lock().unwrap() = Some((
-                    staged.channel,
-                    Found::Manual(Release { tag: staged.tag, url: url.clone(), installer: None }),
-                ));
+                failed(staged, &e);
                 open_page(&url);
             }
         },
         Found::Manual(release) => open_page(&release.url),
+    }
+}
+
+/// leaves the release page as the way to get a release whose installer didn't run.
+fn failed(staged: Staged, e: &str) {
+    notchee_win::report!("[Update] install failed: {e}");
+    notchee_win::update::clear_staged();
+    *FOUND.lock().unwrap() =
+        Some((staged.channel, Found::Manual(Release { tag: staged.tag, url: staged.url, installer: None })));
+}
+
+/// installs the staged update without asking and is true when its installer took over. It reads the settings file itself:
+/// the settings in memory can lag behind it, and are the defaults, with updates on, while the file is broken.
+fn install_unattended(own: Option<HWND>) -> bool {
+    // the installer closes every copy, and only this one knows whether a restart loses anything.
+    if crate::app::other_island(own) {
+        return false;
+    }
+    let Some(text) = notchee_win::store::path().and_then(|p| std::fs::read_to_string(p).ok()) else { return false };
+    let Ok(settings) = notchee_core::settings::parse(&text) else { return false };
+    if !settings.notices.updates {
+        return false;
+    }
+    let Some(staged) = notchee_win::update::unattended(settings.notices.update_channel, env!("CARGO_PKG_VERSION"))
+    else {
+        return false;
+    };
+    notchee_win::update::apply_unattended(&staged).unwrap_or_else(|e| {
+        failed(staged, &e);
+        false
+    })
+}
+
+/// runs before the island has a window; true when the installer will start the new version instead.
+pub fn install_on_launch() -> bool {
+    install_unattended(None)
+}
+
+/// a locked screen hides the restart; anything the user set up that a restart would lose waits for the next lock.
+fn install_on_lock(hwnd: HWND) {
+    if crate::app::shell::user_hidden() || crate::app::shell::locked() || crate::features::tools::in_use() {
+        return;
+    }
+    if install_unattended(Some(hwnd)) {
+        // SAFETY: posted from the window thread to exit cleanly so the silent installer can replace the exe.
+        unsafe { PostQuitMessage(0) };
     }
 }
 
@@ -168,7 +213,7 @@ fn apply(hwnd: HWND, settings: &Settings) {
     let on = settings.notices.updates && !notchee_win::package::packaged();
     ON.set(on);
     if WANTED.replace(settings.notices.update_channel) != settings.notices.update_channel {
-        // another channel is asked at once instead of a day later.
+        // another channel is asked at once instead of hours later.
         LAST.set(None);
     }
     if on {
@@ -193,7 +238,7 @@ impl crate::app::feature::Feature for Updates {
         }
         crate::app::router::on(WM_APP_UPDATE, |hwnd, wparam, _| {
             match wparam.0 {
-                // the next wake tries again instead of a day later.
+                // the next wake tries again instead of hours later.
                 FAILED => LAST.set(None),
                 FOUND_ONE if ON.get() => {
                     if let Some(found) = current_found()
@@ -212,6 +257,15 @@ impl crate::app::feature::Feature for Updates {
         crate::app::router::on(WM_POWERBROADCAST, |hwnd, wparam, _| {
             if wparam.0 as u32 == PBT_APMRESUMEAUTOMATIC {
                 check(hwnd);
+            }
+            None
+        });
+        crate::app::router::on(WM_WTSSESSION_CHANGE, |hwnd, wparam, _| {
+            match wparam.0 as u32 {
+                WTS_SESSION_LOCK => install_on_lock(hwnd),
+                // a PC that never sleeps would otherwise only check on launch.
+                WTS_SESSION_UNLOCK => check(hwnd),
+                _ => {}
             }
             None
         });

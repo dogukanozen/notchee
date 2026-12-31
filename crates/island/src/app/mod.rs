@@ -9,6 +9,8 @@ pub mod startup;
 pub mod topmost;
 mod window;
 
+pub use window::other_island;
+
 use notchee_core::island::Mode;
 use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::WinRT::{

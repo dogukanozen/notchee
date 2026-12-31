@@ -179,8 +179,9 @@ Notchee has no account, no telemetry and no analytics. Settings, caches and an e
 `%APPDATA%\Notchee`. The log holds only what failed, never what you play, copy or open, and it leaves your PC only
 if you attach it to a bug report. Notchee only reads the clipboard, media sessions and devices to show them to you.
 
-Builds from GitHub ask `api.github.com` once a day whether a newer release is out, without a token or anything about
-you; turn it off under About → Updates. The Microsoft Store version never asks: the Store updates it.
+Builds from GitHub ask `api.github.com` at most every six hours whether a newer release is out, without a token or
+anything about you, and install it the next time Notchee starts or the screen locks; turn it off under About →
+Updates. The Microsoft Store version never asks: the Store updates it.
 
 The developer features above are the only ones that read other apps' data, and only for the tools you turn on:
 

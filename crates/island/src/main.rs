@@ -36,6 +36,9 @@ fn main() -> Result<()> {
     if let Some(done) = dev::run(&std::env::args().collect::<Vec<_>>()) {
         return done;
     }
+    if features::update::install_on_launch() {
+        return Ok(());
+    }
     app::run()
 }
 

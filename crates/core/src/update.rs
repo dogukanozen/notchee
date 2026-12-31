@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::channel::Channel;
 
-/// at most one check a day, made on launch and on waking.
-pub const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+/// the least time between checks, which are made on launch, waking and unlocking.
+pub const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 pub const NIGHTLY_PREFIX: &str = "nightly-";
 
@@ -49,6 +49,12 @@ impl Staged {
     /// true when applying this staged installer switches to the other release channel.
     pub fn switches_channel(&self) -> bool {
         self.channel != Channel::current()
+    }
+
+    /// whether it may be installed without asking; switching channels stays the user's click, and `tried`, the tag of
+    /// the last unattended install, keeps one that fails from being repeated on every launch.
+    pub fn unattended(&self, tried: Option<&str>) -> bool {
+        !self.switches_channel() && tried != Some(self.tag.as_str())
     }
 }
 
@@ -329,6 +335,22 @@ mod tests {
     }
 
     #[test]
+    fn an_unattended_install_stays_on_the_channel_and_runs_once_per_release() {
+        let other = if Channel::current() == Channel::Stable { Channel::Nightly } else { Channel::Stable };
+        let staged = |channel| Staged {
+            tag: "v0.2.0".into(),
+            channel,
+            url: String::new(),
+            installer: String::new(),
+            sha256: String::new(),
+        };
+        assert!(staged(Channel::current()).unattended(None));
+        assert!(staged(Channel::current()).unattended(Some("v0.1.9")));
+        assert!(!staged(Channel::current()).unattended(Some("v0.2.0")));
+        assert!(!staged(other).unattended(None));
+    }
+
+    #[test]
     fn nightly_tags_have_one_shape() {
         assert!(is_nightly("nightly-20261208-0300"));
         assert!(!is_nightly("nightly-2026128-0300"));
@@ -344,11 +366,12 @@ mod tests {
     }
 
     #[test]
-    fn a_check_waits_a_day_after_the_last() {
+    fn a_check_waits_six_hours_after_the_last() {
         let now = Instant::now();
         assert!(due(None, now));
         assert!(!due(Some(now), now + Duration::from_secs(60)));
-        assert!(due(Some(now), now + EVERY));
+        assert!(!due(Some(now), now + Duration::from_secs(6 * 60 * 60 - 1)));
+        assert!(due(Some(now), now + Duration::from_secs(6 * 60 * 60)));
     }
 
     #[test]
