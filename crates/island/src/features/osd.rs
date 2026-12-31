@@ -123,12 +123,11 @@ fn unhook() {
     }
 }
 
+/// asked through the shell's desktop window: a replacement dock can own the first `Shell_TrayWnd` while Explorer draws the flyout.
 fn explorer() -> u32 {
-    // SAFETY: the class name is a static wide string.
-    let Ok(tray) = (unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }) else { return 0 };
     let mut pid = 0;
-    // SAFETY: pid is a local the call fills.
-    unsafe { GetWindowThreadProcessId(tray, Some(&mut pid)) };
+    // SAFETY: GetShellWindow has no preconditions, pid is a local the call fills, and a null window leaves it zero.
+    unsafe { GetWindowThreadProcessId(GetShellWindow(), Some(&mut pid)) };
     pid
 }
 
